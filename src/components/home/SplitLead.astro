@@ -269,6 +269,10 @@ const [lead, ...rest] = work();
     fill: none;
     stroke: var(--ink);
     stroke-width: 1;
+  }
+  /* Half strength for all the lines at once (lines.ts's strokes group), so
+     where a branch leaves the thread the overlap doesn't darken. */
+  :global(.lines .strokes) {
     opacity: 0.5;
   }
   :global(.lines polyline) {

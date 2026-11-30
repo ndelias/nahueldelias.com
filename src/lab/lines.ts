@@ -16,7 +16,9 @@ export function connector(root: HTMLElement) {
   Object.assign(svg.style, { position: 'fixed', inset: '0', width: '100%', height: '100%', pointerEvents: 'none', zIndex: '1' });
   const path = el('path');
   const dot = el('rect', { width: 7, height: 7, class: 'mark on' });
-  svg.append(path, dot);
+  const strokes = el('g', { class: 'strokes' });
+  strokes.append(path);
+  svg.append(strokes, dot);
   document.body.append(svg);
 
   // What can be pointed at: the section labels and the work's frames.
@@ -61,7 +63,7 @@ export function fan(root: HTMLElement) {
   const list = root.querySelector<HTMLElement>('.steps.columns');
   if (!list) return;
   const items = [...list.querySelectorAll<HTMLElement>('li')];
-  const { svg, size } = pageLayer();
+  const { svg, strokes, size } = pageLayer();
   let outs: SVGPathElement[] = [], backs: SVGPathElement[] = [], dots: SVGRectElement[] = [];
   list.dataset.tree = '';
 
@@ -85,7 +87,8 @@ export function fan(root: HTMLElement) {
       outs = cols.map((k) => el('path', { d: `M ${o.x} ${o.y} C ${o.x} ${o.y + 24}, ${k.x} ${k.top - 24}, ${k.x} ${k.top}` }));
       backs = cols.map((k) => el('path', { d: `M ${k.x} ${k.bottom} C ${k.x} ${k.bottom + 24}, ${c.x} ${c.y - 24}, ${c.x} ${c.y}` }));
       dots = [o, c].map((p) => el('rect', { x: p.x - 3.5, y: p.y - 3.5, width: 7, height: 7, class: 'mark on' }));
-      svg.append(...outs, ...backs, ...dots);
+      strokes.append(...outs, ...backs);
+      svg.append(...dots);
       for (const p of [...outs, ...backs]) {
         const len = p.getTotalLength();
         p.dataset.len = String(len);

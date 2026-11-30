@@ -227,7 +227,8 @@ test('phone: a compact row on top, the work right after, the links at the end, n
 
 test('the lines: a thread with a mark at every heading, ending at the meadow, branching into each step', async () => {
   const { ctx, page } = await open();
-  await page.waitForFunction(() => document.querySelectorAll('svg.lines').length === 2);
+  // One layer for all the lines: the thread, then a branch into each of the five steps.
+  await page.waitForFunction(() => document.querySelectorAll('svg.lines .strokes path').length === 6);
   await page.evaluate(async () => {
     for (let y = 0; y <= document.documentElement.scrollHeight; y += 400) {
       scrollTo(0, y);
@@ -237,18 +238,24 @@ test('the lines: a thread with a mark at every heading, ending at the meadow, br
   await page.waitForTimeout(600);
   const state = await page.evaluate(() => {
     const headings = [...document.querySelectorAll('.flow [data-section] h2, .flow [data-section] h3.label')].filter((h) => h.offsetParent).length;
-    const [thread, branches] = [...document.querySelectorAll('svg.lines')];
+    const layers = document.querySelectorAll('svg.lines');
+    const [thread, ...branches] = [...layers[0].querySelectorAll('.strokes path')];
     const meadow = document.querySelector('[data-meadow]').getBoundingClientRect();
-    const head = thread.querySelector('polyline').getBoundingClientRect();
+    const head = layers[0].querySelector('polyline').getBoundingClientRect();
     return {
+      layers: layers.length,
       headings,
-      marks: thread.querySelectorAll('.mark.on').length,
-      drawn: Number(thread.querySelector('path').style.strokeDashoffset) < 1,
+      marks: layers[0].querySelectorAll('.mark.on').length,
+      drawn: Number(thread.style.strokeDashoffset) < 1,
       headInMeadow: head.top > meadow.top && head.bottom < meadow.bottom,
-      branches: branches.querySelectorAll('path').length,
+      branches: branches.length,
+      // Each branch starts on the thread's exact x, so where they overlap they're one line.
+      branchesOnThread: branches.every((b) => b.getAttribute('d').split(' ')[1] === thread.getAttribute('d').split(' ')[1]),
       stepsShown: document.querySelectorAll('.steps li.in').length,
     };
   });
+  assert.equal(state.layers, 1, 'the lines are split over layers, so their overlaps darken');
+  assert.ok(state.branchesOnThread, 'a branch starts off the thread');
   assert.equal(state.marks, state.headings, 'a heading without its mark');
   assert.ok(state.headings >= 6, `only ${state.headings} headings`);
   assert.ok(state.drawn, 'the thread is not drawn whole at the end of the page');

@@ -16,15 +16,27 @@ export function el<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<s
   return e;
 }
 
-/** An SVG over the whole document (page coordinates). */
+/** One SVG over the whole document (page coordinates), shared by every
+ *  line on the page. Lines go in `strokes`, which is drawn at half strength
+ *  as a whole: where a branch leaves the thread they overlap, and the ink
+ *  doesn't double up into a darker sliver. Marks go straight in the SVG. */
+let shared: { svg: SVGSVGElement; strokes: SVGGElement; size: () => void } | null = null;
 export function pageLayer() {
+  if (shared) return shared;
   const svg = el('svg', { class: 'lines', 'aria-hidden': 'true' });
   Object.assign(svg.style, { position: 'absolute', left: '0', top: '0', width: '100%', overflow: 'visible', pointerEvents: 'none' });
+  const strokes = el('g', { class: 'strokes' });
+  svg.append(strokes);
   document.body.append(svg);
   const size = () => (svg.style.height = `${document.documentElement.scrollHeight}px`);
   size();
-  return { svg, size };
+  shared = { svg, strokes, size };
+  return shared;
 }
+
+/** The thread's x: the middle of the gutter, on a whole pixel. The branch
+ *  starts on exactly this x, so the two lines are one where they meet. */
+export const threadX = (side: Element, flow: Element) => Math.round((box(side).right + box(flow).left) / 2);
 
 /** A rect in page coordinates. */
 export const box = (e: Element) => {
@@ -50,18 +62,18 @@ export function thread(root: HTMLElement) {
   const side = root.querySelector('.side')!;
   const flow = root.querySelector('.flow')!;
   const meadow = document.querySelector('[data-meadow]');
-  const { svg, size } = pageLayer();
+  const { svg, strokes, size } = pageLayer();
   const line = el('path');
   const head = el('polyline');
-  svg.append(line, head);
+  strokes.append(line, head);
   let marks: SVGRectElement[] = [];
   let startY = 0, endY = 0, length = 0;
 
   const draw = () => {
     size();
     const wide = innerWidth >= 1024;
-    const s = box(side), f = box(flow);
-    const x = Math.round(wide ? (s.right + f.left) / 2 : f.left - 8);
+    const f = box(flow);
+    const x = wide ? threadX(side, flow) : Math.round(f.left - 8);
     // A mark at every heading in the flow, in the order they're shown:
     // each section, and Experience's Education and Leadership.
     const labels = [...flow.querySelectorAll<HTMLElement>('[data-section] h2, [data-section] h3.label')]
@@ -107,7 +119,7 @@ export function tree(root: HTMLElement) {
   const list = root.querySelector<HTMLElement>('.steps');
   if (!list) return;
   const items = [...list.querySelectorAll<HTMLElement>('li')];
-  const { svg, size } = pageLayer();
+  const { svg, strokes, size } = pageLayer();
   let outs: SVGPathElement[] = [], backs: SVGPathElement[] = [], dots: SVGRectElement[] = [];
   list.dataset.tree = '';
 
@@ -145,7 +157,8 @@ export function tree(root: HTMLElement) {
     const bend = Math.max(12, (c.x - clear) * 0.6);
     backs = spans.map((s) => el('path', { d: `M ${s.right + 12} ${s.y} H ${clear} C ${clear + bend} ${s.y}, ${c.x - bend} ${c.y}, ${c.x} ${c.y}` }));
     dots = (room ? [o, c] : [c]).map((p) => el('rect', { x: p.x - 3.5, y: p.y - 3.5, width: 7, height: 7, class: 'mark on' }));
-    svg.append(...outs, ...backs, ...dots);
+    strokes.append(...outs, ...backs);
+    svg.append(...dots);
     for (const p of [...outs, ...backs]) {
       const len = p.getTotalLength();
       p.dataset.len = String(len);
@@ -187,7 +200,7 @@ export function branch(root: HTMLElement) {
   const flow = root.querySelector('.flow');
   if (!list || !side || !flow) return;
   const items = [...list.querySelectorAll<HTMLElement>('li')];
-  const { svg, size } = pageLayer();
+  const { strokes, size } = pageLayer();
   let paths: SVGPathElement[] = [];
   list.dataset.tree = '';
 
@@ -196,7 +209,7 @@ export function branch(root: HTMLElement) {
     paths.forEach((p) => p.remove());
     const wide = innerWidth >= 1024;
     // The thread's x, as the thread draws it.
-    const x = wide ? (box(side).right + box(flow).left) / 2 : 0;
+    const x = wide ? threadX(side, flow) : 0;
     paths = wide
       ? items.map((li) => {
           const n = box(li.querySelector('.no') ?? li);
@@ -205,7 +218,7 @@ export function branch(root: HTMLElement) {
           return el('path', { d: `M ${x} ${y - 28} C ${x} ${y - 6}, ${x + 8} ${y}, ${x + 24} ${y} H ${n.left - 10}` });
         })
       : [];
-    svg.append(...paths);
+    strokes.append(...paths);
     for (const p of paths) {
       const len = p.getTotalLength();
       p.dataset.len = String(len);
