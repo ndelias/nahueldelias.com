@@ -1,6 +1,7 @@
 # Vera reviews each pull request here: the few spots that need a person,
-# each as a thread on its lines (reply ok, ask a question, or suggest a
-# change), and a walkthrough of every change, with a "Vera: sign-off"
+# each as a thread on its lines (reply ok, ask a question, suggest a
+# change, or skip: if it does not need you; verify: on a line adds one),
+# and a walkthrough of every change, with a "Vera: sign-off"
 # check. It never approves, blocks or runs the code.
 # https://github.com/ndelias/vera
 name: Vera review
@@ -35,6 +36,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: ndelias/vera@46fca38506e8c68989eea3c829f4a94ab493d201 # v0.9.4
+      - uses: ndelias/vera@5425beea759dd492a043997c44c5f4e18f7b83f2 # v0.10.0
         with:
           anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
