@@ -3,11 +3,11 @@
 # research (github.com/ndelias/vera, research/findings/) and site. Media
 # from media/vera/hub.json (captures from the site's scripted demo).
 title: 'Vera'
-tagline: 'An agent that speeds up code review for teams shipping AI-written code.'
+tagline: 'An agent that brings reviewers the parts of a change that matter, so AI-written code ships faster.'
 short: 'agent that speeds up code review'
 impact:
-  - { value: '21', label: 'pull requests reviewed on this site, every one since launch' }
-  - { value: '1–2 cents', label: 'per review' }
+  - { value: '70', label: 'pull requests reviewed on this site and Vera''s own' }
+  - { value: '5 min', label: 'to install, timed on a fresh repo' }
 weight: 1
 status: wip
 role: 'Solo: research, product, design and engineering'
@@ -20,16 +20,16 @@ links:
   demo: 'https://vera-agent.vercel.app/demo'
 decision:
   intro: 'AI doubled the code in every change, and review didn''t get any faster to match.'
-  chose: 'Speed review up to the pace of the code, as a layer above the review bots: what to look at first, a brief for each role, everyone signing off at once, and proof someone understood the change.'
-  rejected: 'My first idea, Blast Radius: letting non-engineers ship small changes. The data ranked it last.'
-  cost: 'Weeks of research before any product code, and a harder product to build than another review bot. Faster is easy; faster without skipping the reading is the hard part.'
+  chose: 'Organize each pull request around what needs a person. Reviewers get the key spots first, each a thread on its lines, and a plain walkthrough of everything else. They find what matters fast, then approve, ask, or suggest a change right there.'
+  rejected: 'My first idea, Blast Radius, which the data ranked last. Then my own first version, which quizzed reviewers before they approved. Nobody answered the questions.'
+  cost: 'Weeks of research before any product code, and two studies on real pull requests before the new flow shipped. Faster is easy. Faster without skipping what matters is the hard part.'
 hero:
   src: ../../assets/work/vera/hero.webp
-  alt: 'The Vera demo before it starts: a pull request at a made-up shop, and the run panel waiting.'
+  alt: 'The Vera demo at the reviewer''s turn: a pull request at a made-up shop with each file marked Verify, Skim or Cleared, and the run panel with each agent''s cost.'
   video: /media/vera/demo.mp4
-  duration: '1:17'
+  duration: '0:47'
   caption: 'Vera reviews a pull request, then you do'
-disclaimer: 'The demo is scripted. Larkspur, its people and its pull request are fictional, and the steps and numbers in it are illustrative: the agents haven''t run on real code yet. The research uses public data only (Hacker News, Stack Exchange and GitLab''s public merge requests).'
+disclaimer: 'The demo is scripted. Larkspur, its people and its pull request are fictional, and so are Vera''s words in it. The research uses public data only (Hacker News, Stack Exchange and GitLab''s public merge requests).'
 cover:
   src: ../../assets/work/vera/cover.webp
   alt: 'The Vera mark and wordmark on white.'
@@ -43,8 +43,8 @@ import BodySection from '../../components/BodySection.astro';
 import Figure from '../../components/Figure.astro';
 import whyNow from '../../assets/work/vera/why-now.webp';
 import ranking from '../../assets/work/vera/ranking.webp';
-import askVera from '../../assets/work/vera/ask-vera.webp';
-import slack from '../../assets/work/vera/slack.webp';
+import threadAnswer from '../../assets/work/vera/thread-answer.webp';
+import suggestion from '../../assets/work/vera/suggestion.webp';
 
 <BodySection label="The problem" heading="The code doubled. Review didn't speed up.">
   In a year, merge requests at GitLab that disclose AI help went from 3% to 22%, and the code in each change doubled, from 37 lines to 76. Review isn't slow. It just didn't get any faster, so reviewers kept pace by reading less: review comments per line fell 38%. Review has to speed up to match the code, without people approving what they haven't read.
@@ -60,16 +60,20 @@ import slack from '../../assets/work/vera/slack.webp';
 
 <Figure src={ranking} alt="Twelve pains ranked by score. AI-written code needing cleanup and overloaded code review tie at the top; non-engineers depending on engineering, my original idea, is last." caption="Twelve pains, scored on the same rules. My first idea is the grey bar at the bottom" />
 
-<BodySection label="The product" heading="Faster reviews, without skipping the reading.">
-  Vera sits above the review bots and organizes each pull request so it moves faster. It maps what the change touches and shows reviewers what to look at first, including likely AI-written code nobody has checked. Each role gets a brief instead of the whole diff, and can ask Vera about the code; it answers with the lines it used. Design, security and product are asked to sign off at the same time, not one after another.
+<BodySection label="The product" heading="Find what matters, then sign off.">
+  Vera reads each pull request and organizes it around what needs a person. It picks the three to five spots most likely to hide a bug or a product decision, and posts each as a thread on its exact lines for whoever owns that code. Everything else gets a walkthrough in reading order, a sentence or two per step, marked Verify, Skim, or Cleared, with a reason for anything safe to skip.
 
-  The speed comes with a check: on risky changes, the reviewer answers a couple of questions, and the result is recorded on the approval. Rules in the repo, not a model, decide who has to approve.
+  Reviewers answer right in the thread. They approve with ok, ask a question and Vera answers from the whole change, or suggest a change for the author. Ok on all of their spots is their sign-off. Rules in the repo, not a model, decide who has to approve, and the same three answers work as buttons in Slack.
 </BodySection>
 
-<Figure src={askVera} alt="Ask Vera on the reviewer's turn: Vera holds back the answer to an open check question and points to the code, then answers who calls applyDiscount, citing the lines." caption="On your turn, Vera explains the change, but not the answers to your check" />
+<Figure src={threadAnswer} alt="A spot on the rounding change, with the reviewer's question in its thread and Vera's answer, citing the two files it read." caption="Ask in the thread, and Vera answers from the whole change" />
 
-<Figure src={slack} alt="Vera answering design in Slack, security on the pull request and product in Slack, each answer citing the code it read." caption="Design, security and product ask Vera before they sign off" />
+<Figure src={suggestion} alt="A spot on the tests, with the reviewer's suggested test and the author's reply that it's added." caption="Suggest a change, and the author applies it" />
 
-<BodySection label="Where it is" heading="Researched, designed, and running as a demo.">
-  The research and the site are live. The demo replays a scripted run in the same trace format the real agents will write, costed with the same price table, so real runs will play in the same viewer. Next come evals on GitLab's history, then the agents themselves, measured on two numbers: reviewer minutes per 100 lines, and time to full sign-off.
+<BodySection label="Tested" heading="Tested before it shipped.">
+  Before making this the default, I tested it on 105 real pull requests from three large open-source projects. The spots alone covered three quarters of what reviewers there caught, and with the walkthrough about 96%, going by my own ratings made with AI help. A model checked the walkthrough's explanations claim by claim, and at least 9 in 10 were accurate. I rated how clearly an earlier version read, and 47 of 54 steps were clear.
+</BodySection>
+
+<BodySection label="Where it is" heading="Live, and in its first trial.">
+  Vera is a free, open-source GitHub Action, out as a pre-release. It reviews every pull request on this site and on its own repo, 70 so far, and installs in about five minutes. Next, a few teams use it for two weeks, and what they hit gets fixed before I announce it.
 </BodySection>

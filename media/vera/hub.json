@@ -14,7 +14,7 @@
       "retouch": false
     },
     {
-      "from": "captures/screens/demo-01-start.png",
+      "from": "captures/screens/demo-v09-01-your-turn.png",
       "to": "work/vera/hero.webp",
       "width": 2688,
       "retouch": false
@@ -32,21 +32,21 @@
       "retouch": false
     },
     {
-      "from": "captures/screens/demo-06-ask-vera.png",
-      "to": "work/vera/ask-vera.webp",
+      "from": "captures/screens/demo-v09-02-answer.png",
+      "to": "work/vera/thread-answer.webp",
       "width": 2688,
       "retouch": false
     },
     {
-      "from": "captures/screens/demo-08-slack.png",
-      "to": "work/vera/slack.webp",
+      "from": "captures/screens/demo-v09-03-suggestion.png",
+      "to": "work/vera/suggestion.webp",
       "width": 2688,
       "retouch": false
     }
   ],
   "videos": [
     {
-      "from": "captures/video/demo-full.mp4",
+      "from": "captures/video/demo-v09-full.mp4",
       "to": "media/vera/demo.mp4",
       "kind": "hero",
       "width": 2688
@@ -59,24 +59,24 @@
       "fade": 0.4,
       "reel": [
         {
-          "from": "captures/video/demo-full.mp4",
-          "start": 5.0,
-          "end": 9.5
+          "from": "captures/video/demo-v09-full.mp4",
+          "start": 4.0,
+          "end": 8.5
         },
         {
-          "from": "captures/video/demo-full.mp4",
-          "start": 22.0,
-          "end": 26.5
+          "from": "captures/video/demo-v09-full.mp4",
+          "start": 11.5,
+          "end": 16.0
         },
         {
-          "from": "captures/video/demo-full.mp4",
-          "start": 50.0,
-          "end": 54.5
+          "from": "captures/video/demo-v09-full.mp4",
+          "start": 19.5,
+          "end": 24.0
         },
         {
-          "from": "captures/video/demo-full.mp4",
-          "start": 71.0,
-          "end": 75.0
+          "from": "captures/video/demo-v09-full.mp4",
+          "start": 40.0,
+          "end": 44.5
         }
       ]
     }
