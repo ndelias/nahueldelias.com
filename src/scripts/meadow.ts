@@ -322,6 +322,9 @@ export function meadow(canvas: HTMLCanvasElement, anchor: 'top' | 'bottom' = 'to
   function assemble(done: () => void) {
     const W = PW, H = PH, N = W * H;
     const src = new Uint32Array(g.getImageData(0, 0, W, H).data.buffer.slice(0));
+    // Cleared before the browser paints: otherwise the finished scene shows
+    // for a frame, vanishes, then flies in, which reads as a glitch.
+    g.clearRect(0, 0, W, H);
     const sx = new Float32Array(N), sy = new Float32Array(N), delay = new Float32Array(N);
     const cx = W / 2, cy = H / 2, far = Math.hypot(cx, cy);
     for (let i = 0; i < N; i++) {
