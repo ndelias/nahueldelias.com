@@ -34,7 +34,7 @@ test('the row sits under the header, before the facts, with each number and its 
   assert.deepEqual(stats(row), ['100', '50%']);
   assert.ok(page.indexOf('data-entry-header') < page.indexOf('class="impact"'), 'the row is above the header');
   assert.ok(page.indexOf('class="impact"') < page.indexOf('class="facts'), 'the row is below the facts');
-  assert.deepEqual(stats((await html('/work/vera/')).match(/<ul class="impact">[\s\S]*?<\/ul>/)[0]), ['21', '1–2 cents']);
+  assert.deepEqual(stats((await html('/work/vera/')).match(/<ul class="impact">[\s\S]*?<\/ul>/)[0]), ['70', '5 min']);
 });
 
 test('a page without numbers has no row', async () => {
@@ -91,7 +91,7 @@ test("the homepage leads with vers1ons' numbers and each card's first; the orbit
   assert.deepEqual([...feature.matchAll(/<li[^>]*><b[^>]*>([^<]+)<\/b>/g)].map((m) => m[1]), ['200+', '2,000+', '329']);
   const cards = [...home.matchAll(/<a class="wc[^"]*"[\s\S]*?<\/a>/g)].map((m) => m[0]);
   const impactOf = (title) => cards.find((c) => c.includes(`>${title}</span>`))?.match(/<span class="impact[^"]*"><b[^>]*>([^<]+)<\/b>/)?.[1];
-  assert.equal(impactOf('Vera'), '21');
+  assert.equal(impactOf('Vera'), '70');
   assert.equal(impactOf('Bespoke'), undefined, 'a concept got a number');
   const work = await html('/work/');
   assert.match(work, /data-impact="200\+ beta users on vers1ons"/);
