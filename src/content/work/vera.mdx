@@ -63,7 +63,9 @@ import suggestion from '../../assets/work/vera/suggestion.webp';
 <BodySection label="The product" heading="Find what matters, then sign off.">
   Vera reads each pull request and organizes it around what needs a person. It picks the three to five spots most likely to hide a bug or a product decision, and posts each as a thread on its exact lines for whoever owns that code. Everything else gets a walkthrough in reading order, a sentence or two per step, marked Verify, Skim, or Cleared, with a reason for anything safe to skip.
 
-  Reviewers answer right in the thread. They approve with ok, ask a question and Vera answers from the whole change, or suggest a change for the author. Ok on all of their spots is their sign-off. Rules in the repo, not a model, decide who has to approve, and the same three answers work as buttons in Slack.
+  Reviewers answer right in the thread. They approve with ok, ask a question and Vera answers from the whole change, or suggest a change for the author. Ok on all of their spots is their sign-off. Rules in the repo, not a model, decide who has to approve, and the same answers work as buttons in Slack.
+
+  Reviewers can also correct Vera. If a spot doesn't need them, they reply `skip` and say why, and Vera looks again before clearing it. If Vera missed something, anyone asked comments `verify` on that line, and Vera looks into it first. It says what the code actually does, which lines settle it, and how risky it is. Every move is shown to the author.
 </BodySection>
 
 <Figure src={threadAnswer} alt="A spot on the rounding change, with the reviewer's question in its thread and Vera's answer, citing the two files it read." caption="Ask in the thread, and Vera answers from the whole change" />
