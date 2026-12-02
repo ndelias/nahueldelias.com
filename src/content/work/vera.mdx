@@ -6,7 +6,7 @@ title: 'Vera'
 tagline: 'An agent that brings reviewers the parts of a change that matter, so AI-written code ships faster.'
 short: 'agent that speeds up code review'
 impact:
-  - { value: '70', label: 'pull requests reviewed on this site and Vera''s own' }
+  - { value: '100', label: 'pull requests reviewed on this site and Vera''s own' }
   - { value: '5 min', label: 'to install, timed on a fresh repo' }
 weight: 1
 status: wip
@@ -45,6 +45,7 @@ import whyNow from '../../assets/work/vera/why-now.webp';
 import ranking from '../../assets/work/vera/ranking.webp';
 import threadAnswer from '../../assets/work/vera/thread-answer.webp';
 import suggestion from '../../assets/work/vera/suggestion.webp';
+import designThread from '../../assets/work/vera/design-thread.webp';
 
 <BodySection label="The problem" heading="The code doubled. Review didn't speed up.">
   In a year, merge requests at GitLab that disclose AI help went from 3% to 22%, and the code in each change doubled, from 37 lines to 76. Review isn't slow. It just didn't get any faster, so reviewers kept pace by reading less: review comments per line fell 38%. Review has to speed up to match the code, without people approving what they haven't read.
@@ -72,10 +73,24 @@ import suggestion from '../../assets/work/vera/suggestion.webp';
 
 <Figure src={suggestion} alt="A spot on the tests, with the reviewer's suggested test and the author's reply that it's added." caption="Suggest a change, and the author applies it" />
 
+<BodySection label="For designers" heading="Designers see the change, not the code.">
+  When a pull request makes a design call, each design change gets its own thread on the lines that make it, for the designer. Once the preview is ready, Vera photographs the change on the live site and on the preview, zoomed in and outlined in red, and puts the pair in that thread. If the team's tests already keep screenshots, the ones a pull request updates show up too, before and after. The designer's ok in each thread is their sign-off, and a later push asks again only where the design changed.
+</BodySection>
+
+<Figure src={designThread} alt="A design thread from Vera Agents on this site's own pull request. The caption says the home section heading now reads Selected work, and below it the homepage before and after, with My work and Selected work each outlined in red." caption="A real design thread, on a pull request to this site" />
+
+<BodySection label="Under the hood" heading="No server ever sees the code.">
+  Every team's Vera runs inside its own GitHub workflow, on its own Anthropic key. To post as Vera rather than as GitHub's generic bot, the workflow shows GitHub's signed proof of which repo it's running in to a small service of mine, and gets back a one-hour pass for that repo alone. The pass can post comments and checks and nothing else. The service keeps nothing and never sees a line of code, so there's no database of anyone's code to protect.
+
+  A design sign-off has to match what ships. Each design thread remembers a fingerprint of the lines it sits on. When a later push changes those lines, Vera asks the designer again in that thread, and only a new ok counts there. Threads the push didn't touch keep their ok, so a small fix never makes anyone approve everything twice.
+
+  Vera never runs a team's code either. Its screenshots come from the preview the team's host already built, opened in a browser like any visitor would, and from the screenshots the team's own tests keep, linked straight from the repo. Before and after are compared from where the branch left main, which is exactly what GitHub's own diff shows.
+</BodySection>
+
 <BodySection label="Tested" heading="Tested before it shipped.">
   Before making this the default, I tested it on 105 real pull requests from three large open-source projects. The spots alone covered three quarters of what reviewers there caught, and with the walkthrough about 96%, going by my own ratings made with AI help. A model checked the walkthrough's explanations claim by claim, and at least 9 in 10 were accurate. I rated how clearly an earlier version read, and 47 of 54 steps were clear.
 </BodySection>
 
-<BodySection label="Where it is" heading="Live, and in its first trial.">
-  Vera is a free, open-source GitHub Action, out as a pre-release. It reviews every pull request on this site and on its own repo, 70 so far, and installs in about five minutes. Next, a few teams use it for two weeks, and what they hit gets fixed before I announce it.
+<BodySection label="Where it is" heading="Live, and on the Marketplace.">
+  Vera is free and open source. Teams add it as a GitHub Action, listed on the GitHub Marketplace, and its comments come from its own app, Vera Agents. On your own, one command adds it to Claude Code. It reviews every pull request on this site and on its own repo, 100 so far. Next, a few teams use it for two weeks, and then I launch it publicly.
 </BodySection>
