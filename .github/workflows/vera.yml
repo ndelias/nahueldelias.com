@@ -5,6 +5,8 @@
 # check. Each design change gets a thread on its lines for the designer,
 # with before-and-after screenshots once the preview is deployed (the
 # deploy job's deployment_status), saved on the vera-screens branch.
+# When a pull request updates tests/screens, Vera's comment shows those
+# baselines before and after (From your tests).
 # It never approves, blocks or runs the code. With the Vera Agents app
 # installed, it posts as Vera Agents (id-token: write lets GitHub vouch for
 # this repo to Vera's token service).
@@ -45,7 +47,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: ndelias/vera@d11decde0ba0a26edf0e4dfcce66e488ba9f16d8 # v0.13.0
+      - uses: ndelias/vera@5a1b6af8bf7c90d374c033f921d436cdff7e94a9 # v0.14.0
         with:
           anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
           vercel-bypass: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
