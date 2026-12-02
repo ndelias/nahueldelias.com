@@ -2,9 +2,10 @@
 # each as a thread on its lines (reply ok, ask a question, suggest a
 # change, or skip: if it does not need you; verify: on a line adds one),
 # and a walkthrough of every change, with a "Vera: sign-off"
-# check. A design call gets before-and-after screenshots once the
-# preview is deployed (the deploy job's deployment_status), saved on the
-# vera-screens branch. It never approves, blocks or runs the code.
+# check. Each design change gets a thread on its lines for the designer,
+# with before-and-after screenshots once the preview is deployed (the
+# deploy job's deployment_status), saved on the vera-screens branch.
+# It never approves, blocks or runs the code.
 # https://github.com/ndelias/vera
 name: Vera review
 
