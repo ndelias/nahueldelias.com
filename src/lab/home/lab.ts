@@ -34,7 +34,9 @@ function portraits() {
   }
 }
 
-later();
+// ?slow=1500 holds each card's frame back that long, to watch it load on a
+// fast connection. Dev only (the lab never ships), and kept to 0–10s.
+later({ slow: Math.min(10000, Math.max(0, Number(new URLSearchParams(location.search).get('slow')) || 0)) });
 reels();
 tip();
 document.fonts.ready.then(() => {

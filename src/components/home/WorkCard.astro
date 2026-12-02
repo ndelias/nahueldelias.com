@@ -34,7 +34,7 @@ const Tag = href ? 'a' : 'div';
   <span class="shot">
     {deferred ? (
       <>
-        <img data-later-src={deferred.src} data-later-srcset={deferred.srcSet.attribute} sizes={sizes} width={deferred.attributes.width} height={deferred.attributes.height} alt="" decoding="async" />
+        <img data-later-src={deferred.src} data-grid={entry.id} data-later-srcset={deferred.srcSet.attribute} sizes={sizes} width={deferred.attributes.width} height={deferred.attributes.height} alt="" decoding="async" />
         <noscript><EntryImage src={still} alt="" widths={[640, 1280]} sizes={sizes} output="avif" /></noscript>
       </>
     ) : (
