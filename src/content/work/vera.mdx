@@ -6,7 +6,7 @@ title: 'Vera'
 tagline: 'An agent that brings reviewers the parts of a change that matter, so AI-written code ships faster.'
 short: 'agent that speeds up code review'
 impact:
-  - { value: '70', label: 'pull requests reviewed on this site and Vera''s own' }
+  - { value: '100', label: 'pull requests reviewed on this site and Vera''s own' }
   - { value: '5 min', label: 'to install, timed on a fresh repo' }
 weight: 1
 status: wip
@@ -72,10 +72,14 @@ import suggestion from '../../assets/work/vera/suggestion.webp';
 
 <Figure src={suggestion} alt="A spot on the tests, with the reviewer's suggested test and the author's reply that it's added." caption="Suggest a change, and the author applies it" />
 
+<BodySection label="For designers" heading="Designers see the change, not the code.">
+  When a pull request makes a design call, each design change gets its own thread on the lines that make it, for the designer. Once the preview is ready, Vera photographs the change on the live site and on the preview, zoomed in and outlined in red, and puts the pair in that thread. If the team's tests already keep screenshots, the ones a pull request updates show up too, before and after. The designer's ok in each thread is their sign-off, and a later push asks again only where the design changed.
+</BodySection>
+
 <BodySection label="Tested" heading="Tested before it shipped.">
   Before making this the default, I tested it on 105 real pull requests from three large open-source projects. The spots alone covered three quarters of what reviewers there caught, and with the walkthrough about 96%, going by my own ratings made with AI help. A model checked the walkthrough's explanations claim by claim, and at least 9 in 10 were accurate. I rated how clearly an earlier version read, and 47 of 54 steps were clear.
 </BodySection>
 
-<BodySection label="Where it is" heading="Live, and in its first trial.">
-  Vera is a free, open-source GitHub Action, out as a pre-release. It reviews every pull request on this site and on its own repo, 70 so far, and installs in about five minutes. Next, a few teams use it for two weeks, and what they hit gets fixed before I announce it.
+<BodySection label="Where it is" heading="Live, and on the Marketplace.">
+  Vera is free and open source. Teams add it as a GitHub Action, listed on the GitHub Marketplace, and its comments come from its own app, Vera Agents. On your own, one command adds it to Claude Code. It reviews every pull request on this site and on its own repo, 100 so far. Next, a few teams use it for two weeks, and then I launch it publicly.
 </BodySection>
