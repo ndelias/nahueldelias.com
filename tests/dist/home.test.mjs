@@ -114,6 +114,53 @@ test('the cards show the product (the rest after the first paint); pointing at o
   await ctx.close();
 });
 
+test('while a card\'s frame loads, the card is a box drawn in characters; then the frame fades in and the box goes', async () => {
+  const ctx = await browser.newContext({ viewport: DESKTOP });
+  const page = await ctx.newPage();
+  // Hold Vera's frame back (every size of it) until the box has been seen.
+  const html = await readFile(join(DIST, 'index.html'), 'utf8');
+  const tag = html.match(/<img data-later-src="[^"]*"[^>]*data-grid="vera"[^>]*>/)[0];
+  const urls = new Set([...tag.matchAll(/\/_astro\/[^\s",]+/g)].map((m) => m[0].replaceAll('&amp;', '&')));
+  assert.ok(urls.size > 0, "no URLs for Vera's frame");
+  let release;
+  const held = new Promise((r) => (release = r));
+  await page.route((u) => urls.has(u.pathname + u.search), async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto(server.origin + '/', { waitUntil: 'domcontentloaded' });
+  const shot = '[data-grid="vera"]';
+  await page.waitForFunction((s) => document.querySelector(s)?.parentElement.querySelector('canvas'), shot);
+  await page.waitForFunction((s) => {
+    const c = document.querySelector(s).parentElement.querySelector('canvas');
+    if (!c.width) return false;
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let n = 0;
+    for (let i = 3; i < d.length; i += 4) if (d[i]) n++;
+    return n > 2000;
+  }, shot);
+  const box = await page.evaluate((s) => {
+    const img = document.querySelector(s);
+    const c = img.parentElement.querySelector('canvas');
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    // The edge is characters too: ink along the top and the left.
+    const row = (y) => { let n = 0; for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3]) n++; return n; };
+    const col = (x) => { let n = 0; for (let y = 0; y < c.height; y++) if (d[(y * c.width + x) * 4 + 3]) n++; return n; };
+    const top = Math.max(...Array.from({ length: Math.ceil(c.height / 24) }, (_, y) => row(y)));
+    const left = Math.max(...Array.from({ length: Math.ceil(c.width / 64) }, (_, x) => col(x)));
+    const st = getComputedStyle(img.parentElement);
+    return { img: getComputedStyle(img).opacity, fill: st.backgroundColor, top: top / c.width > 0.3, left: left / c.height > 0.3 };
+  }, shot);
+  assert.deepEqual(box, { img: '0', fill: 'rgba(0, 0, 0, 0)', top: true, left: true });
+  release();
+  await page.waitForFunction((s) => {
+    const img = document.querySelector(s);
+    return img.complete && img.naturalWidth && !img.parentElement.querySelector('canvas') && !img.style.opacity;
+  }, shot, { timeout: 3000 });
+  assert.notEqual(await page.evaluate((s) => getComputedStyle(document.querySelector(s).parentElement).backgroundColor, shot), 'rgba(0, 0, 0, 0)');
+  await ctx.close();
+});
+
 test('without JS: the photo, the line, the work, about, experience and the links read plainly', async () => {
   const { ctx, page } = await open({ javaScriptEnabled: false });
   const state = await page.evaluate(() => ({

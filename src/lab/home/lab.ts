@@ -34,7 +34,9 @@ function portraits() {
   }
 }
 
-later();
+// ?slow=1500 holds each card's frame back that long, to watch it load on a
+// fast connection.
+later({ slow: Number(new URLSearchParams(location.search).get('slow')) || 0 });
 reels();
 tip();
 document.fonts.ready.then(() => {
