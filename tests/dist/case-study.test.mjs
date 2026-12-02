@@ -626,3 +626,88 @@ test("deferred blocks: a focus ring at a block's edge isn't clipped", async () =
   assert.deepEqual(rgb, [0x24, 0x47, 0xf0], `ring clipped: ${rgb}`);
   await ctx.close();
 });
+
+// Jump to (src/scripts/jump-to.ts): on a wide screen a list of the page's
+// sections beside them, built from their labels after the first paint, the
+// one you're in marked; each link lands its section under the header. On a
+// phone there's no list.
+const jumpReady = (page) =>
+  page.waitForFunction(() => {
+    const nav = document.querySelector('nav.jump-nav');
+    return nav && getComputedStyle(nav).display === 'block' && nav.querySelectorAll('a').length > 1;
+  });
+const jump = (page) =>
+  page.evaluate(() => ({
+    links: [...document.querySelectorAll('.jump-nav a')].map((a) => a.textContent),
+    current: document.querySelector('.jump-nav a[aria-current]')?.textContent,
+    labels: [
+      ...document.querySelectorAll('main.case :is(.decision, .body) :is(.body-section > .margin, h2.label, .label.mono)'),
+    ].filter((e, _, all) => !all.some((o) => o !== e && o.contains(e))).length,
+    beside: (() => {
+      const nav = document.querySelector('.jump-nav ol').getBoundingClientRect();
+      const body = document.querySelector('main.case > .body').getBoundingClientRect();
+      return nav.right <= body.left;
+    })(),
+  }));
+
+for (const path of [HUB, TABS]) {
+  test(`jump to on ${path}: a link per section, beside them, each landing its section`, async () => {
+    const { ctx, page } = await openPart(path);
+    await jumpReady(page);
+    const j = await jump(page);
+    assert.ok(j.links.length >= 4, `only ${j.links.length} links`);
+    assert.equal(j.links.length, j.labels);
+    assert.equal(j.links[0], 'The decision');
+    assert.equal(j.current, 'The decision');
+    assert.ok(j.beside, 'the list overlaps the writing');
+    // Each one lands its section under the header, and is then the current one.
+    for (const name of [j.links[2], j.links[j.links.length - 2]]) {
+      await page.click(`.jump-nav a:text-is("${name}")`);
+      await page.waitForTimeout(300);
+      const r = await page.evaluate(() => ({
+        top: document.querySelector(location.hash).getBoundingClientRect().top,
+        current: document.querySelector('.jump-nav a[aria-current]').textContent,
+      }));
+      assert.ok(r.top > 60 && r.top < 260, `${name} landed at ${r.top}`);
+      assert.equal(r.current, name);
+    }
+    // The list stays in view as you read.
+    const top = await page.$eval('.jump-nav ol', (ol) => ol.getBoundingClientRect().top);
+    assert.ok(top > 0 && top < 300, `list scrolled away (${top})`);
+    await ctx.close();
+  });
+}
+
+test('jump to on a phone: a row pinned to the top among the sections, the current one in view', async () => {
+  const { ctx, page } = await openPart(TABS, { viewport: { width: 390, height: 844 } });
+  await page.waitForFunction(() => document.querySelector('nav.jump-nav a'));
+  const row = () =>
+    page.evaluate(() => {
+      const nav = document.querySelector('nav.jump-nav');
+      const a = nav.querySelector('a[aria-current]');
+      const r = a.getBoundingClientRect();
+      return { shown: getComputedStyle(nav).visibility === 'visible', top: nav.getBoundingClientRect().top, current: a.textContent, inView: r.left >= 0 && r.right <= innerWidth };
+    });
+  // At the top of the page, out of the way.
+  assert.equal((await row()).shown, false);
+  // Among the sections: pinned to the top, the one you're in in view.
+  await page.evaluate(() => scrollTo(0, 4000));
+  await page.waitForTimeout(700);
+  const r = await row();
+  assert.equal(r.shown, true);
+  assert.equal(Math.round(r.top), 0);
+  assert.equal(r.inView, true, `${r.current} scrolled out of the row`);
+  await ctx.close();
+});
+
+test('jump to: a link to a section lands on load', async () => {
+  let ctx, page;
+  ctx = await browser.newContext({ viewport: DESKTOP });
+  page = await ctx.newPage();
+  await page.goto(`${server.origin}${TABS}#mobile-design`, { waitUntil: 'load' });
+  await page.waitForFunction(() => document.getElementById('mobile-design'));
+  await page.waitForTimeout(400);
+  const top = await page.$eval('#mobile-design', (e) => e.getBoundingClientRect().top);
+  assert.ok(top > 60 && top < 260, `landed at ${top}`);
+  await ctx.close();
+});

@@ -2330,3 +2330,204 @@ nav.pager {
     }
   }
 }
+
+/* Jump to (src/scripts/jump-to.ts, design lab round 7): on a wide screen a
+   case study's first three columns hold a list of its sections that stays
+   in view, beside the decision and the body (moved over to the other nine
+   by the page's own first-paint styles, PartPage.astro and
+   pages/work/[slug].astro). Each block's label and intro move above it,
+   and what sat beside them takes the column's full width. A phone is
+   unchanged; the studies keep their own layout. */
+@media (min-width: 1024px) {
+  .case:not(.study) {
+    & :is(.decision, .body) :is(section, figure, .tab-head)[id] {
+      scroll-margin-top: calc(var(--frame-inset-block) + 14px + 72px);
+    }
+    /* Placed in the page by jump-to.ts, beside the decision and the body.
+       Never the browser's scroll anchor: the script moves it as the page
+       settles, and the reader's place would move with it. */
+    .jump-nav {
+      display: block;
+      position: absolute;
+      overflow-anchor: none;
+    }
+    .jump-in {
+      position: sticky;
+      top: calc(var(--frame-inset-block) + 14px + 72px);
+      padding: var(--space-32) var(--space-24) 0 0;
+    }
+    .jump-head {
+      margin: 0 0 var(--space-16);
+      font-size: var(--text-mono);
+      letter-spacing: var(--tracking-mono);
+      line-height: normal;
+      text-transform: uppercase;
+    }
+    .jump-nav ol {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .jump-nav .inner {
+      padding-left: var(--space-16);
+    }
+    .jump-nav a {
+      color: var(--muted);
+      font-size: var(--text-small);
+      line-height: var(--leading-small);
+      text-decoration: none;
+      transition: color 0.2s var(--ease);
+    }
+    .jump-nav a:hover {
+      color: var(--ink);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    .jump-nav a[aria-current] {
+      color: var(--ink);
+      font-weight: var(--weight-medium);
+    }
+    .jump-nav a:focus-visible {
+      outline: var(--focus-ring);
+      outline-offset: var(--focus-offset);
+    }
+
+    /* Each block's label and intro above it, its content the full width. */
+    & :is(.decision, .body-section, .tab-head, .system-figure, .steps, .gallery, .comparisons) {
+      row-gap: var(--space-24);
+    }
+    & section.decision .head {
+      grid-column: 1 / -1;
+    }
+    & section.decision .cell {
+      grid-column: span 4;
+    }
+    & .body-section .margin {
+      grid-column: 1 / -1;
+      margin-bottom: calc(var(--space-16) - var(--space-24));
+    }
+    & .body-section .prose {
+      grid-column: 1 / span 8;
+    }
+    & .body-section .note {
+      grid-column: 9 / span 4;
+    }
+    & .figure.grid .inner,
+    & .tabbed :is(.tab-head > .label, .tab-row, .walkthrough > figure) {
+      grid-column: 1 / -1;
+    }
+    & :is(.steps, .gallery, .comparisons, .system-figure) > .intro {
+      grid-column: 1 / -1;
+      max-width: 60ch;
+    }
+    & :is(.steps, .gallery, .comparisons) > :not(.intro) {
+      grid-column: 1 / -1;
+    }
+    /* How it works: the caption, then the run buttons, the log and the
+       inspector in a row, then the diagram the column's full width (wide
+       enough to lay out sideways, as it did beside them). */
+    & .system-figure {
+      grid-template-rows: auto auto auto;
+    }
+    & .system-figure .sd-panel {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      contain: none;
+      flex-direction: row;
+      align-items: stretch;
+    }
+    & .system-figure .sd-console {
+      flex: 1 1 0;
+      max-height: 160px;
+    }
+    & .system-figure .sd-inspect {
+      flex: 1 1 0;
+    }
+    & .system-figure .sd-stage {
+      grid-column: 1 / -1;
+      grid-row: 3;
+      min-height: 0;
+    }
+  }
+}
+
+/* Jump to, below 1024px (the reference's phone layout): the sections as a
+   row pinned to the top of the screen while you're among them, sliding in
+   at the first and out after the last (jump-to.ts sets .shown). The row
+   scrolls sideways, keeping the one you're in in view. */
+@media (max-width: 1023.98px) {
+  .case:not(.study) {
+    & :is(.decision, .body) :is(section, figure, .tab-head)[id] {
+      scroll-margin-top: 64px;
+    }
+    .jump-nav {
+      display: block;
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 20;
+      overflow-anchor: none;
+      border-bottom: 1px solid var(--line);
+      background: var(--bg);
+      transform: translateY(-101%);
+      visibility: hidden;
+      transition:
+        transform 0.25s var(--ease),
+        visibility 0s 0.25s;
+    }
+    .jump-nav.shown {
+      transform: none;
+      visibility: visible;
+      transition: transform 0.25s var(--ease);
+    }
+    .jump-head {
+      display: none;
+    }
+    .jump-nav ol {
+      display: flex;
+      gap: var(--space-24);
+      margin: 0;
+      padding: 0 var(--grid-margin);
+      overflow-x: auto;
+      list-style: none;
+      scrollbar-width: none;
+    }
+    .jump-nav ol::-webkit-scrollbar {
+      display: none;
+    }
+    .jump-nav li {
+      flex: none;
+    }
+    .jump-nav a {
+      display: flex;
+      align-items: center;
+      min-height: 44px;
+      border-bottom: 1px solid transparent;
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-size: var(--text-mono);
+      letter-spacing: var(--tracking-mono);
+      text-decoration: none;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .jump-nav a[aria-current] {
+      border-bottom-color: var(--ink);
+      color: var(--ink);
+    }
+    .jump-nav a:focus-visible {
+      outline: var(--focus-ring);
+      outline-offset: -2px;
+    }
+  }
+}
+@media (max-width: 1023.98px) and (prefers-reduced-motion: reduce) {
+  .case:not(.study) .jump-nav,
+  .case:not(.study) .jump-nav.shown {
+    transition: none;
+  }
+}

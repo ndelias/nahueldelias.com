@@ -4,6 +4,7 @@
 // with versions its provenance stack, and so on. Nothing renders empty.
 import type { GetStaticPaths } from 'astro';
 import { render } from 'astro:content';
+import AfterLoad from '../../components/AfterLoad.astro';
 import DecisionBlock from '../../components/DecisionBlock.astro';
 import DeferredStyles from '../../components/DeferredStyles.astro';
 import EntryHeader from '../../components/EntryHeader.astro';
@@ -18,6 +19,7 @@ import PartsNav from '../../components/PartsNav.astro';
 import VersionsStack from '../../components/VersionsStack.astro';
 import Base from '../../layouts/Base.astro';
 import { entriesIn, lastUpdated, nextEntry, partsOf, stackLine } from '../../lib/entries';
+import behaviour from '../../scripts/case.ts?worker&url';
 
 export const getStaticPaths = (() =>
   entriesIn('work').map((entry) => ({ params: { slug: entry.id }, props: { entry } }))) satisfies GetStaticPaths;
@@ -93,6 +95,9 @@ const heroMeta = hero?.video ? ['Walkthrough', 'muted', hero.duration].filter(Bo
 
       {nextEntry(entry) && <div class="defer" style="--defer-size: 257px"><NextEntry entry={entry} /></div>}
     </main>
+    {/* The "Jump to" list (and any rows' swipe), after the first paint
+        (src/scripts/case.ts). */}
+    <AfterLoad src={behaviour} />
     {updated && (
       <span slot="bottom-start" class="muted">Updated <time datetime={updated.toISOString().slice(0, 10)}>{updated.toISOString().slice(0, 10)}</time></span>
     )}
@@ -144,6 +149,18 @@ const heroMeta = hero?.video ? ['Walkthrough', 'muted', hero.duration].filter(Bo
   }
   .decision {
     margin-top: var(--space-96);
+  }
+  /* Wide: the decision and the body give their first three columns to the
+     "Jump to" list (src/scripts/jump-to.ts; the blocks' own layout for it
+     is in deferred.css). Here, in the first paint, so nothing moves when
+     the list arrives: a margin that changed later would also turn off the
+     browser's scroll anchoring and lose a reader's place. 25% + 6px is
+     three columns and their gutters. */
+  @media (min-width: 1024px) {
+    .decision,
+    .body {
+      margin-left: calc(25% + 6px);
+    }
   }
   .body {
     display: flex;
