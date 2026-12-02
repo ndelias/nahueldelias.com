@@ -45,6 +45,7 @@ import whyNow from '../../assets/work/vera/why-now.webp';
 import ranking from '../../assets/work/vera/ranking.webp';
 import threadAnswer from '../../assets/work/vera/thread-answer.webp';
 import suggestion from '../../assets/work/vera/suggestion.webp';
+import designThread from '../../assets/work/vera/design-thread.webp';
 
 <BodySection label="The problem" heading="The code doubled. Review didn't speed up.">
   In a year, merge requests at GitLab that disclose AI help went from 3% to 22%, and the code in each change doubled, from 37 lines to 76. Review isn't slow. It just didn't get any faster, so reviewers kept pace by reading less: review comments per line fell 38%. Review has to speed up to match the code, without people approving what they haven't read.
@@ -74,6 +75,16 @@ import suggestion from '../../assets/work/vera/suggestion.webp';
 
 <BodySection label="For designers" heading="Designers see the change, not the code.">
   When a pull request makes a design call, each design change gets its own thread on the lines that make it, for the designer. Once the preview is ready, Vera photographs the change on the live site and on the preview, zoomed in and outlined in red, and puts the pair in that thread. If the team's tests already keep screenshots, the ones a pull request updates show up too, before and after. The designer's ok in each thread is their sign-off, and a later push asks again only where the design changed.
+</BodySection>
+
+<Figure src={designThread} alt="A design thread from Vera Agents on this site's own pull request. The caption says the home section heading now reads Selected work, and below it the homepage before and after, with My work and Selected work each outlined in red." caption="A real design thread, on a pull request to this site" />
+
+<BodySection label="Under the hood" heading="No server ever sees the code.">
+  Every team's Vera runs inside its own GitHub workflow, on its own Anthropic key. To post as Vera rather than as GitHub's generic bot, the workflow shows GitHub's signed proof of which repo it's running in to a small service of mine, and gets back a one-hour pass for that repo alone. The pass can post comments and checks and nothing else. The service keeps nothing and never sees a line of code, so there's no database of anyone's code to protect.
+
+  A design sign-off has to match what ships. Each design thread remembers a fingerprint of the lines it sits on. When a later push changes those lines, Vera asks the designer again in that thread, and only a new ok counts there. Threads the push didn't touch keep their ok, so a small fix never makes anyone approve everything twice.
+
+  Vera never runs a team's code either. Its screenshots come from the preview the team's host already built, opened in a browser like any visitor would, and from the screenshots the team's own tests keep, linked straight from the repo. Before and after are compared from where the branch left main, which is exactly what GitHub's own diff shows.
 </BodySection>
 
 <BodySection label="Tested" heading="Tested before it shipped.">
