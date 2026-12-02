@@ -47,7 +47,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: ndelias/vera@eab22d0cbfffd5ece555af073869c110522f3739 # v0.14.1
+      - uses: ndelias/vera@5c5c7d273d3c8fcfb6a78bf7671253a845032707 # v0.14.2
         with:
           anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
           vercel-bypass: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
