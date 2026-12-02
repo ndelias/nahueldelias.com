@@ -5,7 +5,9 @@
 # check. Each design change gets a thread on its lines for the designer,
 # with before-and-after screenshots once the preview is deployed (the
 # deploy job's deployment_status), saved on the vera-screens branch.
-# It never approves, blocks or runs the code.
+# It never approves, blocks or runs the code. With the Vera Agents app
+# installed, it posts as Vera Agents (id-token: write lets GitHub vouch for
+# this repo to Vera's token service).
 # https://github.com/ndelias/vera
 name: Vera review
 
@@ -25,6 +27,7 @@ permissions:
   pull-requests: write
   checks: write
   deployments: read
+  id-token: write
 
 # A new push cancels the review in progress; sign-off updates queue on their own.
 concurrency:
@@ -42,7 +45,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: ndelias/vera@e30dddaba935a71ea3dc5859046f9f89e86499c8 # v0.12.0
+      - uses: ndelias/vera@d11decde0ba0a26edf0e4dfcce66e488ba9f16d8 # v0.13.0
         with:
           anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
           vercel-bypass: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
