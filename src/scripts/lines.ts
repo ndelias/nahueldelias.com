@@ -28,7 +28,13 @@ export function pageLayer() {
   const strokes = el('g', { class: 'strokes' });
   svg.append(strokes);
   document.body.append(svg);
-  const size = () => (svg.style.height = `${document.documentElement.scrollHeight}px`);
+  // Measured without the layer itself, or it could only ever grow: a page
+  // that gets shorter (styles arriving, a block folding) would keep its old
+  // height as blank space at the bottom.
+  const size = () => {
+    svg.style.height = '0';
+    svg.style.height = `${document.documentElement.scrollHeight}px`;
+  };
   size();
   shared = { svg, strokes, size };
   return shared;
