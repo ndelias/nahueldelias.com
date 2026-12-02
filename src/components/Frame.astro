@@ -57,7 +57,7 @@ const bottom = Astro.slots.has('bottom-start') || Astro.slots.has('bottom-center
       {Astro.slots.has('bottom-center') && <div class="center"><slot name="bottom-center" /></div>}
       {contact && (
         <div class="contact">
-          <a href={RESUME} target="_blank" rel="noopener">Resume <Icon name="arrow-up-right" /></a>
+          <a href={RESUME} target="_blank" rel="noopener">Résumé <Icon name="arrow-up-right" /></a>
           <a href={CONTACT}>Contact <Icon name="arrow-up-right" /></a>
         </div>
       )}
@@ -116,6 +116,8 @@ const bottom = Astro.slots.has('bottom-start') || Astro.slots.has('bottom-center
   /* The current page in ink, the rest muted. */
   nav a:not([aria-current]) {
     color: var(--muted);
+    text-decoration: underline;
+    text-underline-offset: 4px;
   }
   .end :global(.theme-toggle) {
     min-width: 0;
