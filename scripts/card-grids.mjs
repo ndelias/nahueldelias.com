@@ -13,7 +13,7 @@
 // neighbours, and mapped to a ramp of characters by how far it is from the
 // frame's background: the background empty, the interface dense. Re-run when a still
 // changes; tests/card-grids.test.mjs fails if one is missing or stale.
-import { readdir, writeFile } from 'node:fs/promises';
+import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -97,8 +97,10 @@ export async function grid(path) {
   return rows;
 }
 
-/** A short hash of a still, so a stale grid can be caught. */
-export const digest = async (path) => createHash('sha256').update(await sharp(path).raw().toBuffer()).digest('hex').slice(0, 12);
+/** A short hash of a still's file, so a stale grid can be caught. The
+ *  file's bytes, not its decoded pixels, so it's the same whatever version
+ *  of sharp reads it. */
+export const digest = async (path) => createHash('sha256').update(await readFile(path)).digest('hex').slice(0, 12);
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const out = {};
