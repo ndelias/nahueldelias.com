@@ -5,7 +5,7 @@ import type { Editable } from '../../lib/layout-settings';
 
 export const SPLIT_LEAD: Editable = {
   sections: [
-    { key: 'work', label: 'My work' },
+    { key: 'work', label: 'Selected work' },
     { key: 'about', label: 'About me' },
     { key: 'experience', label: 'Experience' },
   ],
