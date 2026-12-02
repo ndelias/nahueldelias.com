@@ -72,10 +72,17 @@ function build(main: HTMLElement) {
     const again = sections(main);
     if (again.length === found.length) found = again;
   };
-  const named = () => found.forEach((s, i) => (s.block.id ||= ids[i]));
+  let links: HTMLAnchorElement[] | undefined;
+  // Each link follows its section's id: ours, or one a redrawn block brought
+  // with it, so a copied link still lands.
+  const named = () =>
+    found.forEach((s, i) => {
+      s.block.id ||= ids[i];
+      if (links?.[i] && links[i].hash !== `#${s.block.id}`) links[i].href = `#${s.block.id}`;
+    });
   named();
 
-  const links = found.map((s, i) => {
+  links = found.map((s, i) => {
     const id = ids[i];
     const li = document.createElement('li');
     if (s.inner) li.className = 'inner';
@@ -142,7 +149,15 @@ function build(main: HTMLElement) {
     }
   };
   let was = -1;
-  addEventListener('scroll', current, { passive: true });
+  // Once a frame at most: it measures every label.
+  let queued = 0;
+  addEventListener(
+    'scroll',
+    () => {
+      if (!queued) queued = requestAnimationFrame(() => ((queued = 0), current()));
+    },
+    { passive: true },
+  );
   // Blocks below take their real heights as they render, moving the labels
   // without a scroll: place the list and pick the current one again.
   onLayout(() => {

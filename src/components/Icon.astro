@@ -36,7 +36,10 @@ const ARROWS: Record<Exclude<Name, 'dot' | 'play'>, string> = {
   )}
 </svg>
 
-<style>
+{/* Global, not scoped: scoping would stamp a class on every icon and its
+    path, and Licensing's HTML (at its 14KB budget) carries ten of them.
+    .icon is this component's alone. */}
+<style is:global>
   .icon {
     /* Width and height attributes are a fallback if CSS fails; this sizes it. */
     width: 1em;
