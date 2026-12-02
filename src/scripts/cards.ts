@@ -65,10 +65,12 @@ function loading(img: HTMLImageElement, { cols, rows, grid }: Grid) {
   shot.prepend(canvas);
   let running = true;
   let seen = false;
+  // The pending frame, if any: at most one loop per card.
+  let raf = 0;
   const io = new IntersectionObserver(([e]) => {
     const was = seen;
     seen = e.isIntersecting;
-    if (seen && !was && running && !reduce) requestAnimationFrame(frame);
+    if (seen && !was && running && !reduce && !raf) raf = requestAnimationFrame(frame);
   });
   io.observe(shot);
   // Once, on load or error, whichever comes. A frame that fails still hands
@@ -153,9 +155,10 @@ function loading(img: HTMLImageElement, { cols, rows, grid }: Grid) {
   }
   // Drawn while the card is on screen.
   function frame(t: number) {
+    raf = 0;
     if (!running || !seen) return;
     draw(((t / 1400) % 1) * 1.6 - 0.3);
-    requestAnimationFrame(frame);
+    raf = requestAnimationFrame(frame);
   }
 }
 
