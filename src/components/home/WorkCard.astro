@@ -66,6 +66,11 @@ const Tag = href ? 'a' : 'div';
     outline: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
     outline-offset: -1px;
   }
+  /* A frame held back until after the first paint has no source yet, and
+     Chrome draws a broken-image icon for that: hidden until it has one. */
+  .shot img[data-later-src] {
+    visibility: hidden;
+  }
   .shot :global(img),
   .shot :global(video) {
     display: block;

@@ -1,7 +1,7 @@
 // The homepage's behaviours (src/pages/index.astro), loaded after the first
 // paint: the cards' frames held back until now, their reels and cursor tip,
-// the lines (lines.ts), and the meadow that closes the page, built and
-// brought in once a quarter of it is on screen. (The photo's characters,
+// the lines (lines.ts), and the meadow that closes the page, built just
+// before it comes into view. (The photo's characters,
 // photo.ts, load sooner: see index.astro.)
 import { later, reels, tip } from './cards';
 import { branch, thread } from './lines';
@@ -18,8 +18,8 @@ if (footer) {
       io.disconnect();
       meadow(footer, 'bottom');
     },
-    // A quarter on screen, so the arrival is seen, not missed below the fold.
-    { threshold: 0.25 },
+    // Built a little before it comes into view, so it's there when it does.
+    { rootMargin: '0px 0px 300px 0px' },
   );
   io.observe(footer);
 }

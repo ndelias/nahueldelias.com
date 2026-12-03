@@ -109,6 +109,9 @@ test('the cards show the product (the rest after the first paint); pointing at o
     assert.deepEqual(state, { src, muted: true, inShot: true });
   }
   assert.equal(await page.locator('.cursor-tip.on').textContent(), 'Case study');
+  // Scrolled away under a still pointer, the tip goes with the card.
+  await page.evaluate(() => scrollBy(0, innerHeight * 2));
+  await page.waitForFunction(() => !document.querySelector('.cursor-tip.on'), null, { timeout: 2000 });
   await page.mouse.move(5, 5);
   assert.equal(await page.locator('[data-reel] video').count(), 0, 'the recording stayed after the pointer left');
   await ctx.close();
@@ -171,6 +174,8 @@ test('without JS: the photo, the line, the work, about, experience and the links
     steps: document.querySelectorAll('.steps li').length,
     roles: document.querySelectorAll('.exp .rows li').length,
     links: [...document.querySelectorAll('.side .links a')].map((a) => a.getAttribute('href')),
+    // The held-back frames never get a source: no broken-image icons.
+    unsourced: [...new Set([...document.querySelectorAll('.shot img:not([src])')].map((i) => getComputedStyle(i).visibility))],
   }));
   assert.deepEqual(state, {
     h1: "Nahuel D'Elias",
@@ -180,6 +185,7 @@ test('without JS: the photo, the line, the work, about, experience and the links
     steps: 5,
     roles: 5,
     links: ['/nahuel-delias-resume.pdf', '/nahuel-delias-resume.pdf', 'https://www.linkedin.com/in/nahuel-d-elias', 'mailto:njdelias@gmail.com', 'https://github.com/ndelias'],
+    unsourced: ['hidden'],
   });
   await ctx.close();
 });
@@ -217,15 +223,16 @@ test('reduced motion: the photo is there at once, and the meadow is still', asyn
   await ctx.close();
 });
 
-test('the meadow closes the page: not drawn until it comes near, then arrives in pixels and is whole', async () => {
+test('the meadow closes the page: not drawn until it comes near, then there whole at once, no pixels flying in', async () => {
   const { ctx, page } = await open();
   await page.waitForTimeout(1500);
   assert.equal(await page.evaluate(() => document.querySelector('[data-meadow]').width), 300, 'the meadow was built before it came near');
   await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
   await page.waitForFunction(() => document.querySelector('[data-meadow]').width !== 300);
   await page.waitForFunction(() => document.querySelector('[data-meadow][data-ready]'));
+  // Whole on the first frame it's seen: nothing assembles.
   const whole = await page.evaluate(() => document.querySelector('[data-meadow]').width * document.querySelector('[data-meadow]').height);
-  assert.equal(await inked(page, '[data-meadow]'), whole, 'the meadow has holes once it has arrived');
+  assert.equal(await inked(page, '[data-meadow]'), whole, 'the meadow has holes');
   const box = await page.evaluate(() => {
     const r = document.querySelector('[data-meadow]').getBoundingClientRect();
     return { bottom: Math.round(r.bottom), height: innerHeight };

@@ -54,7 +54,7 @@ if (footer) {
       io.disconnect();
       meadow(footer, 'bottom');
     },
-    { threshold: 0.25 },
+    { rootMargin: '0px 0px 300px 0px' },
   );
   io.observe(footer);
 }

@@ -215,8 +215,18 @@ export function tip() {
     el.classList.remove('on');
     shown = false;
   };
+  // Where the pointer last was: scrolling moves the page under a still
+  // pointer, and the tip goes once it's no longer over what it names.
+  let px = -1, py = -1;
+  addEventListener(
+    'scroll',
+    () => shown && !document.elementFromPoint(px, py)?.closest('[data-tip]') && hide(),
+    { passive: true },
+  );
   addEventListener('pointermove', (e) => {
     if (e.pointerType !== 'mouse') return;
+    px = e.clientX;
+    py = e.clientY;
     const over = (e.target as Element).closest<HTMLElement>('[data-tip]');
     if (!over) return shown && hide();
     el.textContent = over.dataset.tip!;
