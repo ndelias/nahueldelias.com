@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-// The homepage cards' frames as grids of characters, for their arrival: while
-// a frame loads after the first paint, its card is a loading box drawn in
-// characters (src/scripts/cards.ts, later()), then the frame fades in over
-// it. The same idea as the photo's characters (scripts/portrait.mjs).
+// The homepage cards' frames as grids of characters, for their loading box:
+// until a frame held back past the first paint arrives, its card is the
+// grid drawn faint in the HTML (src/components/home/WorkCard.astro), and the
+// frame fades in over it. The same idea as the photo's characters
+// (scripts/portrait.mjs).
 //
 //   node scripts/card-grids.mjs   (writes src/assets/work-grids.json)
 //

@@ -117,11 +117,14 @@ test('the cards show the product (the rest after the first paint); pointing at o
   await ctx.close();
 });
 
-test('while a card\'s frame loads, the card is a box drawn in characters; then the frame fades in and the box goes', async () => {
+test('until a card\'s frame is in, the card is a box drawn in characters, in the HTML; then the frame fades in and the box goes', async () => {
+  // In the page itself, so it's there from the first paint: a box for each
+  // held-back frame, its edge in + - |.
+  const html = await readFile(join(DIST, 'index.html'), 'utf8');
+  assert.equal((html.match(/<span class="load[ "]/g) ?? []).length, 3);
   const ctx = await browser.newContext({ viewport: DESKTOP });
   const page = await ctx.newPage();
   // Hold Vera's frame back (every size of it) until the box has been seen.
-  const html = await readFile(join(DIST, 'index.html'), 'utf8');
   const tag = html.match(/<img data-later-src="[^"]*"[^>]*data-grid="vera"[^>]*>/)[0];
   const urls = new Set([...tag.matchAll(/\/_astro\/[^\s",]+/g)].map((m) => m[0].replaceAll('&amp;', '&')));
   assert.ok(urls.size > 0, "no URLs for Vera's frame");
@@ -133,34 +136,28 @@ test('while a card\'s frame loads, the card is a box drawn in characters; then t
   });
   await page.goto(server.origin + '/', { waitUntil: 'domcontentloaded' });
   const shot = '[data-grid="vera"]';
-  await page.waitForFunction((s) => document.querySelector(s)?.parentElement.querySelector('canvas'), shot);
-  await page.waitForFunction((s) => {
-    const c = document.querySelector(s).parentElement.querySelector('canvas');
-    if (!c.width) return false;
-    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
-    let n = 0;
-    for (let i = 3; i < d.length; i += 4) if (d[i]) n++;
-    return n > 2000;
-  }, shot);
   const box = await page.evaluate((s) => {
     const img = document.querySelector(s);
-    const c = img.parentElement.querySelector('canvas');
-    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
-    // The edge is characters too: ink along the top and the left.
-    const row = (y) => { let n = 0; for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3]) n++; return n; };
-    const col = (x) => { let n = 0; for (let y = 0; y < c.height; y++) if (d[(y * c.width + x) * 4 + 3]) n++; return n; };
-    const top = Math.max(...Array.from({ length: Math.ceil(c.height / 24) }, (_, y) => row(y)));
-    const left = Math.max(...Array.from({ length: Math.ceil(c.width / 64) }, (_, x) => col(x)));
-    const st = getComputedStyle(img.parentElement);
-    return { img: getComputedStyle(img).opacity, fill: st.backgroundColor, top: top / c.width > 0.3, left: left / c.height > 0.3 };
+    const card = img.closest('.shot');
+    const load = card.querySelector('.load');
+    const edge = load.querySelector('.edge').textContent.split('\n');
+    return {
+      loading: card.classList.contains('loading'),
+      shown: getComputedStyle(load).opacity,
+      covers: load.getBoundingClientRect().width === card.getBoundingClientRect().width,
+      img: getComputedStyle(img).opacity,
+      fill: getComputedStyle(card).backgroundColor,
+      edge: [edge.length, edge[0].length, /^\+-+\+$/.test(edge[0]), /^\|\s+\|$/.test(edge[1])],
+      inner: load.firstElementChild.textContent.replace(/\s/g, '').length > 200,
+    };
   }, shot);
-  assert.deepEqual(box, { img: '0', fill: 'rgba(0, 0, 0, 0)', top: true, left: true });
+  assert.deepEqual(box, { loading: true, shown: '1', covers: true, img: '0', fill: 'rgba(0, 0, 0, 0)', edge: [24, 64, true, true], inner: true });
   release();
   await page.waitForFunction((s) => {
     const img = document.querySelector(s);
-    return img.complete && img.naturalWidth && !img.parentElement.querySelector('canvas') && !img.style.opacity;
+    return img.complete && img.naturalWidth && !img.closest('.shot').querySelector('.load') && getComputedStyle(img).opacity === '1';
   }, shot, { timeout: 3000 });
-  assert.notEqual(await page.evaluate((s) => getComputedStyle(document.querySelector(s).parentElement).backgroundColor, shot), 'rgba(0, 0, 0, 0)');
+  assert.notEqual(await page.evaluate((s) => getComputedStyle(document.querySelector(s).closest('.shot')).backgroundColor, shot), 'rgba(0, 0, 0, 0)');
   await ctx.close();
 });
 
@@ -176,6 +173,8 @@ test('without JS: the photo, the line, the work, about, experience and the links
     links: [...document.querySelectorAll('.side .links a')].map((a) => a.getAttribute('href')),
     // The held-back frames never get a source: no broken-image icons.
     unsourced: [...new Set([...document.querySelectorAll('.shot img:not([src])')].map((i) => getComputedStyle(i).visibility))],
+    // The loading boxes need the script that takes them away.
+    boxes: [...new Set([...document.querySelectorAll('.load')].map((l) => getComputedStyle(l).display))],
   }));
   assert.deepEqual(state, {
     h1: "Nahuel D'Elias",
@@ -186,6 +185,7 @@ test('without JS: the photo, the line, the work, about, experience and the links
     roles: 5,
     links: ['/nahuel-delias-resume.pdf', '/nahuel-delias-resume.pdf', 'https://www.linkedin.com/in/nahuel-d-elias', 'mailto:njdelias@gmail.com', 'https://github.com/ndelias'],
     unsourced: ['hidden'],
+    boxes: ['none'],
   });
   await ctx.close();
 });
