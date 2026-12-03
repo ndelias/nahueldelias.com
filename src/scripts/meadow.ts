@@ -314,48 +314,6 @@ export function meadow(canvas: HTMLCanvasElement, anchor: 'top' | 'bottom' = 'to
     then = performance.now();
     requestAnimationFrame(tick);
   };
-  // The arrival: the first frame's pixels fly in from scattered points and
-  // settle into the scene, the middle first, then the edges, each pixel on
-  // its own short ease (about 1.5s in all). Only then does the scene move.
-  // Pixels not yet launched aren't drawn, so the scene fills in as they
-  // land. Under reduced motion the scene is simply there.
-  function assemble(done: () => void) {
-    const W = PW, H = PH, N = W * H;
-    const src = new Uint32Array(g.getImageData(0, 0, W, H).data.buffer.slice(0));
-    // Cleared before the browser paints: otherwise the finished scene shows
-    // for a frame, vanishes, then flies in, which reads as a glitch.
-    g.clearRect(0, 0, W, H);
-    const sx = new Float32Array(N), sy = new Float32Array(N), delay = new Float32Array(N);
-    const cx = W / 2, cy = H / 2, far = Math.hypot(cx, cy);
-    for (let i = 0; i < N; i++) {
-      const x = i % W, y = (i / W) | 0;
-      sx[i] = Math.random() * W;
-      sy[i] = Math.random() * H;
-      delay[i] = Math.random() * 0.3 + (Math.hypot(x - cx, y - cy) / far) * 0.3;
-    }
-    const DUR = 0.9;
-    const out = g.createImageData(W, H), buf = new Uint32Array(out.data.buffer);
-    const t0 = performance.now();
-    const step = (now: number) => {
-      if (canvas.width !== W || canvas.height !== H) return done(); // resized: skip ahead
-      const t = (now - t0) / 1000;
-      buf.fill(0);
-      let landed = true;
-      for (let i = 0; i < N; i++) {
-        const k = (t - delay[i]) / DUR;
-        if (k < 1) landed = false;
-        if (k <= 0) continue;
-        const e = k >= 1 ? 1 : 1 - Math.pow(1 - k, 4);
-        const x = i % W, y = (i / W) | 0;
-        buf[Math.round(sy[i] + (y - sy[i]) * e) * W + Math.round(sx[i] + (x - sx[i]) * e)] = src[i];
-      }
-      g.putImageData(out, 0, 0);
-      if (landed) done();
-      else requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-  }
-
   build();
   frame(0, 0);
   const begin = () => {
@@ -366,8 +324,10 @@ export function meadow(canvas: HTMLCanvasElement, anchor: 'top' | 'bottom' = 'to
       if (visible) go();
     }).observe(canvas);
   };
-  if (reduce) begin();
-  else assemble(begin);
+  // No arrival of its own: it's built just before it comes into view, so
+  // it's simply there, and scrolling to the end lifts its sky and clouds
+  // into place (the parallax in frame()).
+  begin();
   if (reduce || anchor === 'bottom') addEventListener('scroll', () => !running && frame((performance.now() - start) / 1000, 0), { passive: true });
   addEventListener('resize', () => { build(); frame(0, 0); });
 }

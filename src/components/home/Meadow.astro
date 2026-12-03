@@ -1,11 +1,11 @@
 ---
 // The pixel meadow that closes the homepage (src/scripts/meadow.ts, as a
-// footer). The page's script draws it once a quarter of it is on screen.
+// footer). The page's script draws it just before it comes into view.
 ---
 <canvas class="meadow" data-meadow aria-hidden="true"></canvas>
 <style>
   /* The meadow, closing the page: a small canvas scaled up, pixels kept
-     square. With JS it's drawn as it comes near; without, a flat wash of
+     square. With JS it's drawn before it comes into view; without, a flat wash of
      its sky, hills and grass stands in. */
   .meadow {
     display: block;
