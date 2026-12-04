@@ -14,7 +14,7 @@
       "retouch": false
     },
     {
-      "from": "captures/screens/demo-v09-01-your-turn.png",
+      "from": "captures/screens/launch-poster.png",
       "to": "work/vera/hero.webp",
       "width": 2688,
       "retouch": false
@@ -46,10 +46,10 @@
   ],
   "videos": [
     {
-      "from": "captures/video/demo-v09-full.mp4",
-      "to": "media/vera/demo.mp4",
+      "from": "captures/video/launch-clip.mp4",
+      "to": "media/vera/launch.mp4",
       "kind": "hero",
-      "width": 2688
+      "width": 1920
     },
     {
       "to": "media/vera/reel.mp4",
