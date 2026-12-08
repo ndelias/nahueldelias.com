@@ -4,7 +4,13 @@
 // bottom-center (/work puts the strip's controls there).
 //
 // Nav items render only once they have somewhere to go, the same rule as
-// sections: no dead links. The name leads home (/, the About page). On
+// sections: no dead links. The name leads home (/, the About page). The
+// rest sits in one dark group of pills, joined by curved bridges: the theme
+// switch in a circle, the pages, and Contact. Every pill is the same height
+// with round ends, so a bridge is always the same shape: a fixed mask
+// between two end caps, under the pills (no blur filter, so text stays
+// crisp). Without JS the theme switch doesn't render, and neither does its
+// bridge. On
 // /work (`contact`), the bottom-right corner carries the resume (a new tab)
 // and Contact (email), small.
 import { getCollection } from 'astro:content';
@@ -39,13 +45,14 @@ const bottom = Astro.slots.has('bottom-start') || Astro.slots.has('bottom-center
 ---
 <div class="frame">
   <header class="corner top mono">
-    <a class="name" href="/" aria-current={current('/')}>Nahuel D'Elias<span class="role muted"> · Product engineer</span></a>
+    <a class="name" href="/" aria-current={current('/')}>Nahuel D'Elias</a>
     {Astro.slots.has('top-center') && <div class="center"><slot name="top-center" /></div>}
-    <div class="end">
-      <nav aria-label="Primary">
+    <div class="end pills">
+      <ThemeToggle />
+      <nav class="shape pages" aria-label="Primary">
         {NAV.map((item) => <a href={item.href} aria-current={current(item.href)}>{item.label}</a>)}
       </nav>
-      <ThemeToggle />
+      <a class="shape cta" href={CONTACT}>Contact</a>
     </div>
   </header>
 
@@ -106,20 +113,116 @@ const bottom = Astro.slots.has('bottom-start') || Astro.slots.has('bottom-center
     grid-column: 3;
     justify-self: end;
   }
-  .end,
-  nav,
   .contact {
     display: flex;
     align-items: baseline;
     gap: var(--space-24);
   }
-  /* The current page in ink, the rest muted. */
-  nav a:not([aria-current]) {
-    color: var(--muted);
+  .top {
+    align-items: center;
   }
-  .end :global(.theme-toggle) {
-    min-width: 0;
-    min-height: 0;
+
+  /* The pills. Literal hex pairs, like tokens.css: dark ink pills in light,
+     the surface with a hairline in dark. */
+  .pills {
+    --pill: light-dark(#1B1A18, #211F1C);
+    --pill-ring: light-dark(#3A3834, #34312C);
+    --pill-text: light-dark(#B9B6AF, #9A968E);
+    --pill-strong: light-dark(#F2F1ED, #EDEBE6);
+    --cap: 22px; /* the pills' end radius: they're 44px tall */
+    --gap: 8px;
+    display: flex;
+    align-items: center;
+    gap: var(--gap);
+    isolation: isolate;
+    font-family: var(--font-sans);
+    font-size: 15px;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .pills > :global(*) {
+    position: relative;
+    height: calc(var(--cap) * 2);
+    border-radius: var(--cap);
+    background: var(--pill);
+    color: var(--pill-text);
+  }
+  /* The bridge to the shape before: from the centre of its end cap to the
+     centre of this one's, under both. Two fillets of 12.17px make the neck
+     20px at its narrowest. */
+  .pages::before,
+  .cta::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    top: 0;
+    left: calc(-1 * (var(--gap) + var(--cap)));
+    width: calc(var(--cap) * 2 + var(--gap));
+    height: calc(var(--cap) * 2);
+    background: var(--pill);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 52 44'%3E%3Cpath d='M16.74 7.72A12.17 12.17 0 0 0 35.26 7.72L35.26 36.28A12.17 12.17 0 0 0 16.74 36.28Z'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 52 44'%3E%3Cpath d='M16.74 7.72A12.17 12.17 0 0 0 35.26 7.72L35.26 36.28A12.17 12.17 0 0 0 16.74 36.28Z'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
+  }
+  .pages::before {
+    display: none;
+  }
+  :global(.js) .pages::before {
+    display: block;
+  }
+  /* The inner hairline, inset from the edge. */
+  .shape::after {
+    content: '';
+    position: absolute;
+    inset: 3px;
+    border: 1px solid var(--pill-ring);
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  .pages {
+    display: flex;
+    align-items: center;
+    padding: 0 6px;
+  }
+  .pages a {
+    position: relative;
+    display: flex;
+    align-items: center;
+    height: 100%;
+    padding: 0 13px;
+  }
+  .pages a + a::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 13px;
+    bottom: 13px;
+    border-left: 1px solid var(--pill-ring);
+  }
+  .pills :global(.theme-toggle) {
+    color: var(--pill-strong);
+  }
+  .cta {
+    display: flex;
+    align-items: center;
+    padding: 0 24px;
+    color: var(--pill-strong);
+    font-weight: 500;
+  }
+  .pills a:hover {
+    text-decoration: none;
+    color: var(--pill-strong);
+  }
+  /* The current page in full strength, the rest softer. */
+  .pages a[aria-current] {
+    color: var(--pill-strong);
+  }
+  /* Inside the dark pill the accent wouldn't read, so the pages take a ring
+     in the pill's strong colour, inset. The circle and Contact ring outside,
+     on the page, in the accent. */
+  .pages a:focus-visible {
+    outline: 2px solid var(--pill-strong);
+    outline-offset: -6px;
+    border-radius: var(--cap);
   }
 
   /* Phone: two-row header in the flow (name + toggle, then nav), 44px targets. */
@@ -130,8 +233,9 @@ const bottom = Astro.slots.has('bottom-start') || Astro.slots.has('bottom-center
     }
     .top {
       grid-template-columns: minmax(0, 1fr) auto;
-      grid-template-areas: 'name toggle' 'nav view';
+      grid-template-areas: 'name view' 'pills pills';
       align-items: start;
+      row-gap: var(--space-8);
     }
     .name {
       grid-area: name;
@@ -140,32 +244,23 @@ const bottom = Astro.slots.has('bottom-start') || Astro.slots.has('bottom-center
       justify-content: center;
       min-height: 44px;
     }
-    .role {
-      display: block;
-    }
     .top .center {
       grid-area: view;
       justify-self: end;
     }
-    .end {
-      display: contents;
+    .pills {
+      grid-area: pills;
+      justify-self: start;
+      font-size: 14px;
     }
-    nav {
-      grid-area: nav;
-      gap: 0;
+    .pages {
+      padding: 0 4px;
     }
-    nav a {
-      display: inline-flex;
-      align-items: center;
-      min-width: 44px;
-      min-height: 44px;
-      padding-right: var(--space-24);
+    .pages a {
+      padding: 0 11px;
     }
-    /* Display stays with ThemeToggle, which hides it without JS. */
-    .end :global(.theme-toggle) {
-      grid-area: toggle;
-      min-width: 44px;
-      min-height: 44px;
+    .cta {
+      padding: 0 18px;
     }
     /* Positioned, so it paints over the page's own positioned layers (the
        homepage strip's fade). */
