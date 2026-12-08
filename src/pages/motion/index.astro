@@ -9,42 +9,59 @@
 // palette and script, on its own 640x480 page (/motion/<id>/, ./[id].astro).
 // A piece is on the globe when it's listed in src/motion/pieces.ts and has
 // a recording.
+import { getImage } from 'astro:assets';
 import Frame from '../../components/Frame.astro';
 import Base from '../../layouts/Base.astro';
 import { PIECES } from '../../motion/pieces';
+import { COLS, ROWS, spread } from '../../motion/spread';
 
 // Each loop's background colour and the box its moving parts cover
 // (scripts/loop-boxes.mjs), so a tile of any shape shows the whole piece.
 import boxesJson from '../../motion/loops/boxes.json';
 const boxes: Record<string, { bg: string; box: number[] }> = boxesJson;
 const videos = import.meta.glob<string>('../../motion/loops/*.mp4', { query: '?url', import: 'default', eager: true });
-const stills = import.meta.glob<string>('../../motion/loops/*.jpg', { query: '?url', import: 'default', eager: true });
+// The stills, the first thing the globe paints: recorded at up to 1920px,
+// shown at about 250px in the middle of a phone's globe and 500px on a wide
+// screen, so 640px of AVIF is plenty (a few KB each, not 40). Only the
+// middle tile's is in the page as a poster (and preloaded): globe.ts asks
+// for the rest just after the first paint, so on a phone they don't queue
+// ahead of it. Without JS each tile's still is an image in <noscript>.
+const stills = import.meta.glob<ImageMetadata>('../../motion/loops/*.jpg', { import: 'default', eager: true });
+const still = async (id: string) => (await getImage({ src: stills[`../../motion/loops/${id}.jpg`], width: 640, format: 'avif', quality: 50 })).src;
 
-const loops = Object.entries(PIECES)
-  .filter(([id]) => videos[`../../motion/loops/${id}.mp4`])
-  .map(([id, title]) => ({
-    id,
-    title,
-    video: videos[`../../motion/loops/${id}.mp4`],
-    still: stills[`../../motion/loops/${id}.jpg`],
-    href: `/motion/${id}/`,
-  }));
+const loops: { id: string; title: string; video: string; still: string; href: string }[] = await Promise.all(
+  Object.entries(PIECES)
+    .filter(([id]) => videos[`../../motion/loops/${id}.mp4`])
+    .map(async ([id, title]) => ({
+      id,
+      title,
+      video: videos[`../../motion/loops/${id}.mp4`],
+      still: await still(id),
+      href: `/motion/${id}/`,
+    })),
+);
+// Which piece goes in each slot (spread.ts). The first slot starts in the
+// middle, the globe's largest tile, so its still is fetched first.
+const order = spread(loops.length, COLS, ROWS);
+const middle = loops[order[0]];
 ---
 <Base
   title="Motion — Nahuel D'Elias"
   description="Interaction and motion by Nahuel D'Elias, a product engineer: small pieces on a turning globe, each one live to try."
   preload={['sans-500', 'mono-400']}
 >
+  {middle && <link slot="head" rel="preload" as="image" type="image/avif" href={middle.still} fetchpriority="high" />}
   <Frame>
     <main class="globe-page">
       <h1 class="visually-hidden">Motion</h1>
       <div class="globe" data-globe aria-label="Motion pieces">
         {/* The tiles are placed by globe.ts. Without JS they're a plain grid. */}
-        <ul class="tiles">
+        <ul class="tiles" data-order={order.join(' ')}>
           {loops.map((l) => (
             <li class="tile" data-tile data-box={boxes[l.id]?.box.join(' ')} style={boxes[l.id] ? `--bg: ${boxes[l.id].bg}` : undefined} data-id={l.id}>
               <a href={l.href} aria-label={l.title} draggable="false">
-                <video muted loop playsinline preload="none" poster={l.still} data-src={l.video} aria-hidden="true"></video>
+                <video muted loop playsinline preload="none" poster={l.id === middle?.id ? l.still : undefined} data-poster={l.still} data-src={l.video} aria-hidden="true"></video>
+                <noscript><img src={l.still} alt="" width="640" height="480" /></noscript>
               </a>
             </li>
           ))}
@@ -99,6 +116,14 @@ const loops = Object.entries(PIECES)
     grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
     gap: var(--space-16);
     padding: 120px var(--grid-margin) var(--space-64);
+  }
+  :global(html:not(.js)) .tile video {
+    display: none;
+  }
+  .tile img {
+    display: block;
+    width: 100%;
+    height: auto;
   }
   :global(html.js) .tile {
     position: absolute;

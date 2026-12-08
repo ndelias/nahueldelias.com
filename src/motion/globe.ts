@@ -20,8 +20,7 @@
 // loop slows, and it stops only near the edge. With reduced motion there's
 // no drift and no loops; scrolling and dragging still work.
 
-const COLS = 12; // more than fit across the front, so no tile shows twice
-const ROWS = 12;
+import { COLS, ROWS } from './spread';
 // Grid steps on the flat sheet, in lens units (1 = where tanh starts to bend
 // hard). About three tiles from the middle to the rim either way.
 const STEP_X = 0.7;
@@ -80,7 +79,9 @@ function start(globe: HTMLElement) {
     .filter(({ box }) => box[2] * box[3] <= 0.85)
     .sort((p, q) => (p.box[2] * 4) / (p.box[3] * 3) - (q.box[2] * 4) / (q.box[3] * 3));
   ranked.forEach(({ n }, i) => shapeOf.set(n, SHAPES[Math.floor((i * SHAPES.length) / ranked.length)]));
-  const order = spread(originals.length, COLS, ROWS);
+  // Which piece goes in each slot: worked out at build time (spread.ts),
+  // the same on every load.
+  const order = (list.dataset.order ?? '').split(' ').map(Number);
   const used = new Set<number>();
   order.forEach((n, slot) => {
     const first = !used.has(n);
@@ -163,6 +164,13 @@ function start(globe: HTMLElement) {
   // Where the grid has panned to (in steps), and how fast it's moving.
   const at = { x: 0, y: 0 };
   const drift = reduce ? { x: 0, y: 0 } : DRIFT;
+  // The loops wait until the page has loaded and a moment more: the stills
+  // paint first, and the recordings (a few hundred KB each) don't compete
+  // with them for the connection.
+  let looping = false;
+  const settle = () => setTimeout(() => (looping = true), 1000);
+  if (document.readyState === 'complete') settle();
+  else addEventListener('load', settle, { once: true });
   const speed = { ...drift };
   let held = false;
   let quietUntil = 0; // after a scroll, the drift waits a moment
@@ -245,7 +253,7 @@ function start(globe: HTMLElement) {
       if (picked) {
         if (t === picked && !reduce) play(t, 1);
         else pause(t);
-      } else if (!reduce && scale > PLAY_AT) play(t, scale);
+      } else if (!reduce && looping && scale > PLAY_AT) play(t, scale);
       else if (scale < PAUSE_AT) pause(t);
       else if (t.playing) slow(t, scale);
     }
@@ -278,10 +286,12 @@ function start(globe: HTMLElement) {
     bgs.set(key, colour);
     for (const t of tiles) if (t.video.dataset.src === key) t.el.style.setProperty('--bg', colour);
   }
-  for (const key of new Set(tiles.map((t) => t.video.dataset.src!))) {
-    const still = new Image();
-    still.onload = () => !bgs.has(key) && paint(key, corner(still, still.naturalWidth));
-    still.src = tiles.find((t) => t.video.dataset.src === key)!.video.poster;
+  function sample() {
+    for (const key of new Set(tiles.map((t) => t.video.dataset.src!))) {
+      const still = new Image();
+      still.onload = () => !bgs.has(key) && paint(key, corner(still, still.naturalWidth));
+      still.src = tiles.find((t) => t.video.dataset.src === key)!.video.dataset.poster!;
+    }
   }
 
   function play(t: Tile, scale: number) {
@@ -427,62 +437,19 @@ function start(globe: HTMLElement) {
     held = false;
   });
 
+  // Placed now, not a frame from now: the first paint after this script
+  // already has the globe.
+  place();
   requestAnimationFrame(frame);
-}
-
-/** Which piece goes in each slot, the same on every load. Slot by slot, it
-    takes the piece whose nearest copy is farthest away (measured on the
-    globe, bricks and wrap-around included), among the pieces used least so
-    far. Then it swaps pairs of slots whenever that pushes copies of a piece
-    farther apart (about 30ms, once). Copies of one piece end up nearly three
-    tiles apart, so none sits beside or just past itself. */
-function spread(pieces: number, cols: number, rows: number): number[] {
-  let seed = 7;
-  const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
-  const pos = (s: number) => [(s % cols) + (Math.floor(s / cols) % 2) * 0.5, Math.floor(s / cols)];
-  const wrap = (d: number, n: number) => Math.min(Math.abs(d) % n, n - (Math.abs(d) % n));
-  const dist = (a: number, b: number) => {
-    const [ax, ay] = pos(a);
-    const [bx, by] = pos(b);
-    return Math.hypot(wrap(ax - bx, cols), wrap(ay - by, rows));
-  };
-  const where: number[][] = Array.from({ length: pieces }, () => []);
-  const out: number[] = [];
-  for (let s = 0; s < cols * rows; s++) {
-    const least = Math.min(...where.map((w) => w.length));
-    let best = 0;
-    let bestScore = -1;
-    let bestTie = 0;
-    for (let p = 0; p < pieces; p++) {
-      if (where[p].length > least + 1) continue;
-      const nearest = Math.min(6, ...where[p].map((t) => dist(s, t)));
-      const score = nearest - (where[p].length > least ? 0.5 : 0);
-      const tie = rand();
-      if (score > bestScore || (score === bestScore && tie > bestTie)) [best, bestScore, bestTie] = [p, score, tie];
-    }
-    out.push(best);
-    where[best].push(s);
-  }
-  // Swap passes: a copy closer than SPACE to another copy of its piece costs
-  // (SPACE - distance)²; keep any swap that lowers the cost.
-  const SPACE = 3.5;
-  const n = out.length;
-  const cost = (s: number, piece: number, skip: number) => {
-    let c = 0;
-    for (let k = 0; k < n; k++) {
-      if (k === s || k === skip || out[k] !== piece) continue;
-      const d = dist(s, k);
-      if (d < SPACE) c += (SPACE - d) ** 2;
-    }
-    return c;
-  };
-  for (let i = 0; i < 30000; i++) {
-    const a = Math.floor(rand() * n);
-    const b = Math.floor(rand() * n);
-    if (out[a] === out[b]) continue;
-    if (cost(a, out[b], b) + cost(b, out[a], a) < cost(a, out[a], b) + cost(b, out[b], a)) [out[a], out[b]] = [out[b], out[a]];
-  }
-  return out;
+  // The stills: the middle tile's is in the page, preloaded; the rest are
+  // asked for once that first paint is out, so they don't queue ahead of it.
+  // Until then a tile shows its piece's background colour.
+  requestAnimationFrame(() =>
+    setTimeout(() => {
+      for (const t of tiles) if (!t.video.getAttribute('poster')) t.video.poster = t.video.dataset.poster!;
+      sample();
+    }),
+  );
 }
 
 export {};
