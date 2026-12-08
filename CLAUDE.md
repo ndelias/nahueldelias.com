@@ -4,12 +4,13 @@ Product engineering portfolio for Nahuel. The site is itself a portfolio piece:
 read as evidence of craft, performance sense and taste.
 
 - Full spec: docs/brief.md (sections referenced as §N below)
-- Design reference: docs/design/reference/home.html opens standalone in any
-  browser (URL options in reference/README.md). Baseline screenshots for
-  Playwright comparisons are in docs/design/reference/screens/. The
+- Original design reference: docs/design/reference/home.html opens
+  standalone in any browser (URL options in reference/README.md), with
+  screenshots of it in docs/design/reference/screens/. The
   docs/design/*.dc.html files are the canvas sources and hold the exact
-  values in their script blocks. All of these are fixed-1440px design mocks:
-  port the values and behavior, not the markup.
+  values in their script blocks. All of these are fixed-1440px design mocks
+  the site has since moved on from on purpose. Nothing checks the site
+  against them any more (retired 2026-12-08).
 
 ## Stack
 - Astro + MDX, content collections, deployed on Vercel.
@@ -69,15 +70,12 @@ constellation moves on springs instead (src/lib/orbit.ts).
 - One §9 step per session. Plan first, list files you'll touch.
 - After each working step: run the build and CI checks locally, commit with a
   clear message, and add a dated MDX entry in src/content/log/.
-- Verify UI against docs/design with Playwright screenshots, not by eye.
-- Playwright comparisons load pages over HTTP (a local static server), never
-  file://. Allow ~0.5% pixel difference: text-edge anti-aliasing alone
-  differs by ~0.25% from the baselines.
+- Verify UI with Playwright screenshots, not by eye. They load pages over
+  HTTP (a local static server), never file://.
 - The site's own screenshots in tests/screens/ are a CI gate, all but exact:
   a pixel counts only when a channel moves by more than 2 levels, and up to
   16 may (Chrome on CI draws a pixel or two a level off from run to run).
-  The ~0.5% allowance is for comparisons with docs/design. When a
-  render change is intended, push, run `npm run screens:update` and commit
+  When a render change is intended, push, run `npm run screens:update` and commit
   the new baselines with the change.
 - Chrome is pinned. The screens, dist-tests and Lighthouse jobs run Chrome
   for Testing at the exact version in `.chrome-version` (installed by
