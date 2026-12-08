@@ -22,8 +22,8 @@ read as evidence of craft, performance sense and taste.
 - Budgets are CI gates and must fail the build (§6):
   JS on `/` < 100KB compressed (checked on every page) · LCP < 1.5s
   (mobile, throttled 4G) · CLS < 0.05 · Lighthouse ≥ 95 in all four
-  categories (SEO skipped only on noindexed fixture pages) · WCAG AA
-  contrast.
+  categories · WCAG AA contrast. Lighthouse audits every indexable page in
+  dist/ (found, not listed), median of 5 runs, split across three CI jobs.
 - HTML size is reported, not gated (scripts/check-html.mjs, since
   2026-12-07: Nahuel decided a second round trip is fine). It prints each
   page's gzip and Brotli q3 size (what Vercel sends; its level can't be

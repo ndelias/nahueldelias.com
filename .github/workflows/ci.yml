@@ -135,9 +135,18 @@ jobs:
           name: site-screens
           path: .screens/site
 
+  # Lighthouse on every indexable page, 5 runs each (lighthouserc.cjs), split
+  # across three jobs that run side by side so it takes no longer than one.
   lighthouse:
     needs: build
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    name: lighthouse (${{ matrix.shard }}/3)
+    env:
+      LHCI_SHARD: ${{ matrix.shard }}/3
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -158,7 +167,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: lighthouse-reports
+          name: lighthouse-reports-${{ matrix.shard }}
           path: .lighthouseci/reports
           include-hidden-files: true
 
