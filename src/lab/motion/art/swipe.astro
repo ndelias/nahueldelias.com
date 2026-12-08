@@ -1,0 +1,504 @@
+---
+// Swipe to delete, rebuilt alone: three white rows on near-black, nothing
+// else. Drag a row left and red opens behind it, a trash can swelling as it
+// does; past the line the can pops, and letting go sends the row off. The
+// red fills the gap it leaves, then the gap closes on a spring and the rows
+// below rise into it. Let go before the line and the row springs home. An
+// Undo pill rises below; tap it and the gap opens again and the row slides
+// back in the way it left.
+//
+// It demonstrates itself with a touch dot (a short drag that springs back,
+// then a swipe through, then Undo). Drag a row (or focus it and press
+// Delete) and the demo steps aside; it comes back after a few idle seconds.
+// Everything runs off performance.now and requestAnimationFrame, so the
+// recorder's virtual clock drives it frame by frame and the 5.6s demo loops
+// exactly.
+//
+// Reduced motion: no springs and no demo; rows still delete and come back.
+---
+<div class="swipe-piece" data-swipe>
+  <ul class="rows" data-rows aria-label="Drafts"></ul>
+  <button type="button" class="undo" data-undo tabindex="-1">Undo</button>
+  <span class="touch" aria-hidden="true" data-touch></span>
+  <p class="visually-hidden" aria-live="polite" data-status></p>
+</div>
+
+<style>
+  @font-face {
+    font-family: 'Swipe Sans';
+    font-weight: 500;
+    src: url('../../../assets/fonts/instrument-sans-latin-500-normal.woff2') format('woff2');
+  }
+  @font-face {
+    font-family: 'Swipe Sans';
+    font-weight: 400;
+    src: url('../../../assets/fonts/instrument-sans-latin-400-normal.woff2') format('woff2');
+  }
+  .swipe-piece {
+    --bg: #17181a;
+    --row: #ffffff;
+    --ink: #141414;
+    --meta: #8e8e93;
+    --red: #ff3b30;
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    background: var(--bg);
+    font-family: 'Swipe Sans', system-ui, sans-serif;
+    letter-spacing: -0.01em;
+  }
+  .rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  :global(.swipe-piece .slot) {
+    position: absolute;
+    left: 120px;
+    width: 400px;
+    height: 76px;
+  }
+  :global(.swipe-piece .red) {
+    position: absolute;
+    top: 0;
+    right: 0;
+    height: 100%;
+    border-radius: 22px;
+    background: var(--red);
+  }
+  :global(.swipe-piece .bin) {
+    position: absolute;
+    top: 50%;
+    width: 26px;
+    height: 26px;
+    margin: -13px 0 0 -13px;
+    fill: none;
+    stroke: #fff;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  :global(.swipe-piece .row) {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 26px;
+    border-radius: 22px;
+    background: var(--row);
+    color: var(--ink);
+    font-size: 21px;
+    font-weight: 500;
+    cursor: grab;
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  :global(.swipe-piece .row:focus-visible) {
+    outline: 2px solid #fff;
+    outline-offset: 4px;
+  }
+  :global(.swipe-piece .row small) {
+    color: var(--meta);
+    font-size: 17px;
+    font-weight: 400;
+  }
+  .undo {
+    position: absolute;
+    top: 374px;
+    left: 50%;
+    height: 44px;
+    padding: 0 22px;
+    border: 0;
+    border-radius: 22px;
+    background: #2c2d31;
+    color: #fff;
+    font: 500 17px/1 'Swipe Sans', system-ui, sans-serif;
+    letter-spacing: -0.01em;
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateX(-50%);
+  }
+  .undo:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 3px;
+  }
+  .touch {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 46px;
+    height: 46px;
+    margin: -23px 0 0 -23px;
+    border-radius: 50%;
+    background: rgb(20 20 24 / 0.22);
+    box-shadow:
+      inset 0 0 0 1.5px rgb(255 255 255 / 0.85),
+      0 2px 8px rgb(0 0 0 / 0.25);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+</style>
+
+<script>
+  const ROWS: [string, string][] = [
+    ['Night Swim', '2h'],
+    ['Static Bloom', 'Mon'],
+    ['Overpass', 'Oct 28'],
+  ];
+  const W = 400;
+  const H = 76;
+  const STEP = 88; // a row and the gap under it
+  const TOP = 92; // the rows and the Undo pill, centred together
+  const LINE = 150; // drag past this and letting go deletes
+  const LOOP = 5.6;
+  const IDLE = 3;
+  // The demo: the touch dot's moves. A drag is [start, end, dx], eased.
+  const ROW = 1; // the row it works on
+  const GRAB = 300; // where on the row the dot lands, from its left
+  const DRAGS: [number, number, number][] = [
+    [0.45, 1.0, -104],
+    [1.75, 2.3, -236],
+  ];
+  const UNDO_AT = 3.95;
+
+  const root = document.querySelector<HTMLElement>('[data-swipe]')!;
+  const list = root.querySelector<HTMLElement>('[data-rows]')!;
+  const undo = root.querySelector<HTMLButtonElement>('[data-undo]')!;
+  const touch = root.querySelector<HTMLElement>('[data-touch]')!;
+  const status = root.querySelector<HTMLElement>('[data-status]')!;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  type Spring = { x: number; v: number; to: number; k: number; c: number };
+  const spring = (x: number, k: number, c: number): Spring => ({ x, v: 0, to: x, k, c });
+  const step = (s: Spring, dt: number) => {
+    if (reduce) {
+      s.x = s.to;
+      s.v = 0;
+      return;
+    }
+    const n = 4;
+    const h = dt / n;
+    for (let i = 0; i < n; i++) {
+      s.v += (-s.k * (s.x - s.to) - s.c * s.v) * h;
+      s.x += s.v * h;
+    }
+  };
+
+  const BIN = '<path d="M5 7h16M10.5 7V5.2c0-.7.5-1.2 1.2-1.2h2.6c.7 0 1.2.5 1.2 1.2V7M7 7l1 13.2c.1.9.8 1.8 1.8 1.8h6.4c1 0 1.7-.9 1.8-1.8L19 7M11 11.5v6M15 11.5v6" />';
+
+  type Row = {
+    slot: HTMLElement;
+    row: HTMLElement;
+    red: HTMLElement;
+    bin: SVGSVGElement;
+    x: Spring; // the row's offset
+    size: Spring; // the slot's share of its step, 0..1
+    pop: Spring; // the bin's pop past the line
+    gone: boolean;
+    dragging: boolean;
+    past: boolean;
+  };
+
+  const rows: Row[] = ROWS.map(([label, meta]) => {
+    const slot = document.createElement('li');
+    slot.className = 'slot';
+    const red = document.createElement('span');
+    red.className = 'red';
+    red.innerHTML = `<svg class="bin" viewBox="0 0 26 26" aria-hidden="true">${BIN}</svg>`;
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.tabIndex = 0;
+    row.setAttribute('aria-label', `${label}. Swipe left or press Delete to delete.`);
+    row.innerHTML = `<span>${label}</span><small>${meta}</small>`;
+    slot.append(red, row);
+    list.append(slot);
+    return {
+      slot,
+      row,
+      red,
+      bin: red.querySelector('svg')!,
+      x: spring(0, 260, 26),
+      size: spring(1, 230, 30),
+      pop: spring(1, 700, 22),
+      gone: false,
+      dragging: false,
+      past: false,
+    };
+  });
+
+  let last: Row | null = null; // the last row deleted
+  const undoIn = spring(0, 260, 24);
+
+  // Dragging, from the demo or a real pointer.
+  let drag: { r: Row; from: number; t: number; dx: number; v: number } | null = null;
+  function grab(r: Row, px: number) {
+    if (r.gone) return;
+    r.dragging = true;
+    drag = { r, from: px - r.x.x, t: 0, dx: r.x.x, v: 0 };
+  }
+  function move(px: number, dt: number) {
+    if (!drag) return;
+    let dx = px - drag.from;
+    // Rightward, it resists.
+    if (dx > 0) dx = dx * 0.25;
+    if (dt > 0) drag.v = (dx - drag.dx) / dt;
+    drag.dx = dx;
+    drag.r.x.x = dx;
+    drag.r.x.v = drag.v;
+    drag.r.x.to = dx;
+  }
+  function release() {
+    if (!drag) return;
+    const { r, dx, v } = drag;
+    drag = null;
+    r.dragging = false;
+    if (-dx > LINE || v < -900) remove(r);
+    else r.x.to = 0;
+  }
+  function remove(r: Row) {
+    r.gone = true;
+    r.x.to = -W - 160;
+    r.x.k = 170;
+    r.x.c = 24;
+    last = r;
+    undoIn.to = 1;
+    undo.tabIndex = 0;
+    undo.style.pointerEvents = 'auto';
+    status.textContent = `${r.row.firstChild!.textContent} deleted`;
+    // The red holds the gap a moment, then it closes.
+    closeAt = clock + (reduce ? 0 : 0.16);
+    closing = r;
+  }
+  let closeAt = 0;
+  let closing: Row | null = null;
+  function restore() {
+    const r = last;
+    if (!r) return;
+    last = null;
+    undoIn.to = 0;
+    undo.tabIndex = -1;
+    undo.style.pointerEvents = 'none';
+    r.size.to = 1;
+    // It waits for its space, then slides back in.
+    openAt = clock + (reduce ? 0 : 0.12);
+    opening = r;
+    status.textContent = `${r.row.firstChild!.textContent} restored`;
+  }
+  let openAt = 0;
+  let opening: Row | null = null;
+
+  // The demo.
+  let demo = !reduce;
+  let demoClock = 0;
+  let idle = 0;
+  let clock = 0;
+  const dotX = spring(0, 300, 30);
+  const dotY = spring(0, 300, 30);
+  const dotOn = spring(0, 400, 34);
+  const dotPress = spring(1, 600, 30);
+  let demoDrag = -1; // which DRAGS entry is under way
+  let undoTapped = false;
+
+  const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  const easeIn = (t: number) => t * t; // speeds up to the end, so it's let go moving
+
+  function rowY(i: number) {
+    let y = TOP;
+    for (let j = 0; j < i; j++) y += STEP * Math.max(0, rows[j].size.x);
+    return y;
+  }
+
+  function runDemo(dt: number) {
+    demoClock += dt;
+    if (demoClock >= LOOP) {
+      demoClock -= LOOP;
+      demoDrag = -1;
+      undoTapped = false;
+    }
+    const t = demoClock;
+    const r = rows[ROW];
+    const y = rowY(ROW) + H / 2 + 6;
+    const x0 = 120 + GRAB;
+    let on = false;
+    for (let i = 0; i < DRAGS.length; i++) {
+      const [a, b, dx] = DRAGS[i];
+      if (t >= a - 0.25 && t < a) {
+        // Coming in to land.
+        on = true;
+        dotX.to = x0;
+        dotY.to = y;
+        if (dotOn.x < 0.05) {
+          dotX.x = x0;
+          dotY.x = y + 40;
+        }
+      } else if (t >= a && t < b) {
+        on = true;
+        if (demoDrag !== i) {
+          demoDrag = i;
+          grab(r, x0);
+          dotPress.x = 0.82;
+        }
+        const p = (t - a) / (b - a);
+        const k = i === DRAGS.length - 1 ? easeIn(p) : ease(p);
+        move(x0 + dx * k, dt);
+        dotX.x = dotX.to = x0 + dx * k;
+        dotY.to = y;
+      } else if (t >= b && demoDrag === i && drag) {
+        release();
+      }
+    }
+    // Undo.
+    const ux = 320;
+    const uy = 396;
+    if (t >= UNDO_AT - 0.6 && t < UNDO_AT + 0.35) {
+      on = true;
+      dotX.to = ux;
+      dotY.to = uy;
+      if (dotOn.x < 0.05) {
+        dotX.x = ux + 40;
+        dotY.x = uy + 30;
+      }
+      if (t >= UNDO_AT && !undoTapped) {
+        undoTapped = true;
+        dotPress.x = 0.8;
+        restore();
+      }
+    }
+    dotOn.to = on ? 1 : 0;
+  }
+
+  function frame(dt: number) {
+    clock += dt;
+    if (demo) runDemo(dt);
+    else if (!reduce && !drag && !last) {
+      idle += dt;
+      if (idle > IDLE && rows.every((r) => !r.gone && Math.abs(r.x.x) < 1)) {
+        demo = true;
+        demoClock = 0;
+        demoDrag = -1;
+        undoTapped = false;
+      }
+    }
+    if (closing && clock >= closeAt) {
+      closing.size.to = 0;
+      closing = null;
+    }
+    if (opening && clock >= openAt) {
+      opening.gone = false;
+      opening.x.k = 260;
+      opening.x.c = 26;
+      opening.x.to = 0;
+      opening = null;
+    }
+
+    for (const r of rows) {
+      if (!r.dragging) step(r.x, dt);
+      step(r.size, dt);
+      step(r.pop, dt);
+    }
+    for (const s of [undoIn, dotX, dotY, dotOn, dotPress]) step(s, dt);
+
+    rows.forEach((r, i) => {
+      const size = Math.max(0, Math.min(1, r.size.x));
+      r.slot.style.top = `${rowY(i).toFixed(2)}px`;
+      r.slot.style.height = `${(H * size).toFixed(2)}px`;
+      r.slot.style.opacity = (Math.min(1, size * 3)).toFixed(3);
+      const x = r.x.x;
+      r.row.style.transform = `translateX(${x.toFixed(2)}px)`;
+      // The red: from just under the row's right end to the slot's.
+      const open = Math.max(0, -x);
+      const red = Math.min(W, open + 24);
+      r.red.style.width = `${red.toFixed(2)}px`;
+      r.red.style.opacity = Math.min(1, open / 12).toFixed(3);
+      // The bin sits in the middle of what's open, held to the right end
+      // until there's room.
+      const past = open > LINE;
+      if (past !== r.past && (r.dragging || r.gone)) {
+        r.past = past;
+        if (!reduce) r.pop.v += past ? 9 : -4;
+      }
+      if (!r.dragging && !r.gone) r.past = false;
+      const bx = red - Math.max(38, Math.min(open / 2 + 12, 80));
+      const grow = Math.min(1, open / 70);
+      r.bin.style.left = `${bx.toFixed(2)}px`;
+      r.bin.style.transform = `scale(${((0.55 + 0.45 * grow) * r.pop.x).toFixed(3)})`;
+      r.bin.style.opacity = grow.toFixed(3);
+    });
+
+    const u = Math.max(0, Math.min(1, undoIn.x));
+    undo.style.opacity = u.toFixed(3);
+    undo.style.transform = `translateX(-50%) translateY(${((1 - undoIn.x) * 14).toFixed(2)}px)`;
+
+    const on = Math.max(0, Math.min(1, dotOn.x));
+    touch.style.opacity = (on * (demo ? 1 : 0)).toFixed(3);
+    touch.style.transform = `translate(${dotX.x.toFixed(2)}px, ${dotY.x.toFixed(2)}px) scale(${(dotPress.x * (0.8 + 0.2 * on)).toFixed(3)})`;
+  }
+
+  // Real input takes over from the demo.
+  function stopDemo() {
+    if (!demo) return;
+    demo = false;
+    dotOn.to = 0;
+    if (drag) release();
+  }
+  rows.forEach((r) => {
+    r.row.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      stopDemo();
+      idle = 0;
+      r.row.setPointerCapture(e.pointerId);
+      grab(r, e.clientX);
+      let t = performance.now();
+      const onMove = (m: PointerEvent) => {
+        const now = performance.now();
+        move(m.clientX, (now - t) / 1000);
+        t = now;
+      };
+      const onUp = () => {
+        release();
+        r.row.removeEventListener('pointermove', onMove);
+        r.row.removeEventListener('pointerup', onUp);
+        r.row.removeEventListener('pointercancel', onUp);
+      };
+      r.row.addEventListener('pointermove', onMove);
+      r.row.addEventListener('pointerup', onUp);
+      r.row.addEventListener('pointercancel', onUp);
+    });
+    r.row.addEventListener('keydown', (e) => {
+      if (e.key !== 'Delete' && e.key !== 'Backspace') return;
+      e.preventDefault();
+      stopDemo();
+      idle = 0;
+      remove(r);
+      undo.focus();
+    });
+  });
+  undo.addEventListener('click', () => {
+    stopDemo();
+    idle = 0;
+    const r = last;
+    restore();
+    r?.row.focus({ preventScroll: true });
+  });
+
+  let then = performance.now();
+  function tick(now: number) {
+    const dt = Math.min(0.05, (now - then) / 1000);
+    then = now;
+    frame(dt);
+    requestAnimationFrame(tick);
+  }
+  frame(0);
+  document.fonts.ready.then(() => requestAnimationFrame(tick));
+</script>

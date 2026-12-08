@@ -8,13 +8,18 @@
 // same as the space round it squeezes along the radius and less than it
 // squeezes across, so the gap between neighbours never closes.
 //
-// It drifts on its own. Scrolling (wheel or trackpad, either way) and
+// It drifts on its own. Scrolling (wheel or trackpad: up, left, or right;
+// down scrolls the page on to the footer; on a touch screen, an up or
+// down swipe scrolls the page and a sideways one turns the globe) and
 // dragging, from anywhere on the globe and tiles included, move it, and a
 // throw keeps its speed, easing back to the drift. Pointing at a tile frames
-// it and stops the drift; a click (not a drag) opens it: its recording, or
-// for pieces marked live, the piece itself to try. Only tiles near the
-// middle load and play their loop. With reduced motion there's no drift and
-// no loops; scrolling and dragging still work.
+// it and stops the drift. A click (not a drag) picks a tile: it stays framed
+// and the globe turns to bring it to the middle. A click on the picked tile
+// opens it: its recording, or for pieces marked live, the piece itself to
+// try. While a tile is picked it's the only one playing. Otherwise the
+// tiles across the front play their loops; out toward the rim a
+// loop slows, and it stops only near the edge. With reduced motion there's
+// no drift and no loops; scrolling and dragging still work.
 
 const COLS = 12; // more than fit across the front, so no tile shows twice
 const ROWS = 12;
@@ -22,23 +27,40 @@ const ROWS = 12;
 // hard). About three tiles from the middle to the rim either way.
 const STEP_X = 0.7;
 const STEP_Y = 0.6;
-// A 4:3 middle tile's width, in steps. Near 1, since its neighbours are
-// already much smaller by the time they're beside it.
-const FILL = 0.95;
-// Tiles come in a few shapes, all of about the same area (landscape, 4:3,
-// square, portrait), and a few sizes, so the sheet isn't a uniform grid.
-// Recordings are cropped to fit.
-const SHAPES = [4 / 3, 1.6, 1, 0.8, 4 / 3, 1.2];
+// A 4:3 tile's width at full size, in steps; the rest is gap.
+const FILL = 0.7;
+// Tiles come in a few shapes, all of about the same area (portrait,
+// square, 4:3, landscape), and a few sizes, so the sheet isn't a uniform
+// grid. A piece has one shape, the same on every copy of it, so nothing
+// changes shape as the globe turns: the pieces whose moving parts run
+// tallest get the tall tiles, the widest the wide ones. Every recording is
+// 4:3, and none is ever cut off: each carries the box its moving parts cover
+// (data-box, from scripts/loop-boxes.mjs), and its tile zooms in as far as
+// that box still fits, filling round it with the piece's own background. A
+// piece that uses its whole frame keeps a 4:3 tile.
+const SHAPES = [0.75, 0.8, 1, 1.2, 4 / 3, 1.6]; // tallest to widest
 const SIZES = [1, 0.9, 1, 0.8, 0.95, 1, 0.86];
-// Tiles shrink faster than the lens squeezes (sech² d to this power), so the
-// middle ones are by far the biggest and the sides fall away quickly.
-const FALL = 1.6;
-// Smaller than this (a share of a middle tile), a tile isn't drawn.
-const TINY = 0.035;
+// A tile's size follows how hard the lens squeezes where it is (sech² d),
+// which keeps the whole disc filled out to a ring of small tiles at the
+// rim, the ball's edge. Near the middle it's boosted, so the middle tiles
+// are clearly the biggest and the first ring already reads as smaller.
+const BOOST = 0.42; // how much bigger the very middle is
+const BOOST_REACH = 0.6; // how far out the boost lasts, in lens units
+// Smaller than this (a share of a full-size tile), a tile isn't drawn.
+const TINY = 0.03;
+function sizeAt(d: number) {
+  const th = Math.tanh(d);
+  return (1 - th * th) * (1 + BOOST * Math.exp(-((d / BOOST_REACH) ** 2)));
+}
 const DRIFT = { x: 0.08, y: 0.02 }; // grid steps per second
 const EASE_BACK = 0.9; // seconds for a throw to settle into the drift
-const PLAY_AT = 0.7; // lens scale above this: load and play the loop
-const PAUSE_AT = 0.6;
+// Lens scale above PLAY_AT: load and play the loop, at full speed above
+// FULL_AT and slowing below it; under PAUSE_AT it stops.
+const PLAY_AT = 0.3;
+const PAUSE_AT = 0.24;
+const FULL_AT = 0.6;
+const SLOWEST = 0.2; // the playback rate a loop slows to before it stops
+const CENTRE_IN = 0.16; // seconds: how quickly a picked tile comes to the middle
 
 const root = document.querySelector<HTMLElement>('[data-globe]');
 if (root) start(root);
@@ -50,8 +72,15 @@ function start(globe: HTMLElement) {
 
   // Fill every slot on the grid. The first copy of each piece stays in the
   // tab order; repeats are only there to be looked at.
-  type Tile = { el: HTMLElement; video: HTMLVideoElement; u: number; v: number; a: number; k: number; w: number; h: number; playing: boolean };
+  type Tile = { el: HTMLElement; video: HTMLVideoElement; u: number; v: number; a: number; k: number; w: number; h: number; box: number[]; playing: boolean; rate: number };
   const tiles: Tile[] = [];
+  const boxOf = (el: HTMLElement) => (el.dataset.box ?? '0 0 1 1').split(' ').map(Number);
+  const shapeOf = new Map<number, number>();
+  const ranked = originals
+    .map((el, n) => ({ n, box: boxOf(el) }))
+    .filter(({ box }) => box[2] * box[3] <= 0.85)
+    .sort((p, q) => (p.box[2] * 4) / (p.box[3] * 3) - (q.box[2] * 4) / (q.box[3] * 3));
+  ranked.forEach(({ n }, i) => shapeOf.set(n, SHAPES[Math.floor((i * SHAPES.length) / ranked.length)]));
   const order = spread(originals.length, COLS, ROWS);
   const used = new Set<number>();
   order.forEach((n, slot) => {
@@ -66,9 +95,10 @@ function start(globe: HTMLElement) {
     const col = slot % COLS;
     const row = Math.floor(slot / COLS);
     // Odd rows sit half a step over, like bricks.
-    const a = SHAPES[(slot * 7 + row * 3) % SHAPES.length];
+    const box = boxOf(el);
+    const a = shapeOf.get(n) ?? 4 / 3;
     const k = SIZES[(slot * 5 + row) % SIZES.length];
-    tiles.push({ el, video: el.querySelector('video')!, u: col + (row % 2) * 0.5, v: row, a, k, w: 0, h: 0, playing: false });
+    tiles.push({ el, video: el.querySelector('video')!, u: col + (row % 2) * 0.5, v: row, a, k, w: 0, h: 0, box, playing: false, rate: 1 });
   });
 
   // The sphere's radius on screen, and a tile's size at the middle.
@@ -76,7 +106,8 @@ function start(globe: HTMLElement) {
   const measure = () => {
     const b = globe.getBoundingClientRect();
     // Clear of the header, centered in the room below it.
-    const head = document.querySelector('header')?.getBoundingClientRect().bottom ?? 0;
+    // (Measured from the globe's own top, so it holds with the page scrolled.)
+    const head = Math.max(0, (document.querySelector('header')?.getBoundingClientRect().bottom ?? 0) - b.top);
     const r = Math.max(140, Math.min(b.width * 0.47, (b.height - head) * 0.5));
     size = { w: b.width, h: b.height, r, top: head / 2 };
     // Every shape has the area of a 4:3 tile this wide, times its size.
@@ -87,12 +118,47 @@ function start(globe: HTMLElement) {
       t.h = Math.round(Math.sqrt(area / t.a));
       t.el.style.width = `${t.w}px`;
       t.el.style.height = `${t.h}px`;
+      fitVideo(t);
     }
   };
   measure();
   new ResizeObserver(measure).observe(globe);
   // Screen pixels per grid step at the middle: how far a drag or a scroll
   // has to go to move the grid one tile.
+  // The recording in its tile: as big as it can be with its box still
+  // wholly inside (and no bigger than it takes to cover the tile), the box
+  // centred, and the recording slid back over any edge it would leave bare.
+  function fitVideo(t: Tile) {
+    const [bx, by, bw, bh] = t.box;
+    const s = Math.min(Math.max(t.w, (t.h * 4) / 3), t.w / bw, (t.h * 4) / 3 / bh);
+    const vw = s;
+    const vh = (s * 3) / 4;
+    const place = (room: number, length: number, mid: number) => {
+      const at = room / 2 - mid * length;
+      return length >= room ? Math.min(0, Math.max(room - length, at)) : at;
+    };
+    const st = t.video.style;
+    st.width = `${vw.toFixed(1)}px`;
+    st.height = `${vh.toFixed(1)}px`;
+    st.left = `${place(t.w, vw, bx + bw / 2).toFixed(1)}px`;
+    st.top = `${place(t.h, vh, by + bh / 2).toFixed(1)}px`;
+    // Where the tile is bigger than the recording, its edges fade into the
+    // background instead of meeting it at a line (the two can be a shade
+    // apart). The fade stays in the empty margin, clear of the piece.
+    const fade = (gap: boolean, margin: number, length: number) =>
+      gap ? Math.max(0, Math.min(0.12 * length, 0.8 * margin * length)) : 0;
+    const l = fade(vw < t.w - 0.5, bx, vw);
+    const r = fade(vw < t.w - 0.5, 1 - bx - bw, vw);
+    const top = fade(vh < t.h - 0.5, by, vh);
+    const bottom = fade(vh < t.h - 0.5, 1 - by - bh, vh);
+    st.maskImage =
+      l || r || top || bottom
+        ? `linear-gradient(to right, transparent, #000 ${l.toFixed(1)}px, #000 calc(100% - ${r.toFixed(1)}px), transparent), ` +
+          `linear-gradient(to bottom, transparent, #000 ${top.toFixed(1)}px, #000 calc(100% - ${bottom.toFixed(1)}px), transparent)`
+        : '';
+    st.maskComposite = 'intersect';
+  }
+
   const pitch = () => ({ x: size.r * STEP_X, y: size.r * STEP_Y });
 
   // Where the grid has panned to (in steps), and how fast it's moving.
@@ -109,11 +175,32 @@ function start(globe: HTMLElement) {
   });
   globe.addEventListener('pointerleave', () => (resting = false));
 
+  // The picked tile, and where the grid is turning to bring it to the middle.
+  let picked: Tile | null = null;
+  let aim: { x: number; y: number } | null = null;
+  function pick(t: Tile | null) {
+    picked?.el.classList.remove('picked');
+    picked = t;
+    aim = null;
+    if (!t) return;
+    t.el.classList.add('picked');
+    aim = { x: at.x + wrap(t.u - at.x, COLS), y: at.y + wrap(t.v - at.y, ROWS) };
+    speed.x = 0;
+    speed.y = 0;
+  }
+
   let last = performance.now();
   const frame = (now: number) => {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
-    if (!held && now > quietUntil) {
+    if (picked) {
+      // Held in the middle while it's picked: no drift.
+      if (aim && !held) {
+        const k = reduce ? 1 : 1 - Math.exp(-dt / CENTRE_IN);
+        at.x += (aim.x - at.x) * k;
+        at.y += (aim.y - at.y) * k;
+      }
+    } else if (!held && now > quietUntil) {
       const k = 1 - Math.exp(-dt / (EASE_BACK / 3));
       const to = resting ? 0 : 1;
       speed.x += (drift.x * to - speed.x) * k;
@@ -137,7 +224,7 @@ function start(globe: HTMLElement) {
       const dy = wrap(t.v - at.y, ROWS) * STEP_Y;
       const d = Math.hypot(dx, dy);
       const th = Math.tanh(d);
-      const scale = Math.pow(1 - th * th, FALL); // sech² d: how hard the lens squeezes here
+      const scale = sizeAt(d);
       if (scale < TINY) {
         t.el.style.visibility = 'hidden';
         pause(t);
@@ -150,21 +237,72 @@ function start(globe: HTMLElement) {
       t.el.style.visibility = 'visible';
       t.el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${scale.toFixed(3)})`;
       // Washed out toward the rim, and faded in at the very edge.
-      const wash = 0.3 + 0.7 * Math.min(1, scale / 0.35);
+      const wash = 0.35 + 0.65 * Math.min(1, scale / 0.3);
       const edge = Math.min(1, (scale - TINY) / TINY);
       t.el.style.opacity = (wash * edge).toFixed(3);
       t.el.style.zIndex = String(Math.round(scale * 100));
-      if (!reduce && scale > PLAY_AT) play(t);
+      // A picked tile is the only one playing, at full speed; let go, the
+      // rest pick up again.
+      if (picked) {
+        if (t === picked && !reduce) play(t, 1);
+        else pause(t);
+      } else if (!reduce && scale > PLAY_AT) play(t, scale);
       else if (scale < PAUSE_AT) pause(t);
+      else if (t.playing) slow(t, scale);
     }
   }
 
-  function play(t: Tile) {
+  // Out toward the rim a loop slows, so it eases to a stop rather than
+  // cutting out.
+  function slow(t: Tile, scale: number) {
+    const p = Math.max(0, Math.min(1, (scale - PAUSE_AT) / (FULL_AT - PAUSE_AT)));
+    const rate = Math.round((SLOWEST + (1 - SLOWEST) * p * p * (3 - 2 * p)) * 20) / 20;
+    if (rate !== t.rate) {
+      t.rate = rate;
+      t.video.playbackRate = rate;
+    }
+  }
+
+  // The colour round a recording is read off the picture itself, its
+  // top-left corner, the way the browser draws it: first the still, then the
+  // video once it has a frame (decoded video can land a shade off the still,
+  // and any difference would show as a band). Shared by every copy of it.
+  const ink = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+  const bgs = new Map<string, string>();
+  function corner(img: CanvasImageSource, w: number) {
+    const k = w / 160;
+    ink.drawImage(img, 1 * k, 1 * k, 2 * k, 2 * k, 0, 0, 1, 1);
+    const [r, g, b] = ink.getImageData(0, 0, 1, 1).data;
+    return `rgb(${r} ${g} ${b})`;
+  }
+  function paint(key: string, colour: string) {
+    bgs.set(key, colour);
+    for (const t of tiles) if (t.video.dataset.src === key) t.el.style.setProperty('--bg', colour);
+  }
+  for (const key of new Set(tiles.map((t) => t.video.dataset.src!))) {
+    const still = new Image();
+    still.onload = () => !bgs.has(key) && paint(key, corner(still, still.naturalWidth));
+    still.src = tiles.find((t) => t.video.dataset.src === key)!.video.poster;
+  }
+
+  function play(t: Tile, scale: number) {
+    slow(t, scale);
     if (t.playing) return;
     t.playing = true;
-    if (!t.video.src) t.video.src = t.video.dataset.src!;
-    t.video.play().catch(() => {});
+    if (!t.video.src) {
+      t.video.src = t.video.dataset.src!;
+      t.video.addEventListener('loadeddata', () => paint(t.video.dataset.src!, corner(t.video, t.video.videoWidth)), { once: true });
+    }
+    // A refused play (the tab is in the background) is tried again on the
+    // next frame it's due, rather than left marked as playing.
+    t.video.play().catch(() => (t.playing = false));
   }
+  // Back from the background, where the browser paused the loops (and may
+  // have dropped their frames): start the ones that should be running.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    for (const t of tiles) if (t.playing) t.video.play().catch(() => (t.playing = false));
+  });
   function pause(t: Tile) {
     if (!t.playing) return;
     t.playing = false;
@@ -172,16 +310,21 @@ function start(globe: HTMLElement) {
   }
 
   // Scrolling moves it: the way the wheel or the fingers go, like a page.
+  // Up, left, and right turn the globe; down scrolls the page on to the
+  // footer, and with the page scrolled, up brings it back first.
   globe.addEventListener(
     'wheel',
     (e) => {
       if (dialog.open) return;
-      e.preventDefault();
       const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? size.h : 1;
       const p = pitch();
       // Shift turns a plain wheel sideways.
       const dx = e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX;
       const dy = e.shiftKey && !e.deltaX ? 0 : e.deltaY;
+      const vertical = Math.abs(dy) > Math.abs(dx);
+      if (vertical && (dy > 0 || scrollY > 0)) return;
+      e.preventDefault();
+      pick(null);
       at.x += (dx * k) / p.x;
       at.y += (dy * k) / p.y;
       speed.x = 0;
@@ -207,6 +350,7 @@ function start(globe: HTMLElement) {
     const dy = e.clientY - down.y;
     if (!down.moved && Math.hypot(dx, dy) > 5) {
       down.moved = true;
+      pick(null);
       globe.classList.add('dragging');
       globe.setPointerCapture(e.pointerId);
     }
@@ -225,10 +369,13 @@ function start(globe: HTMLElement) {
     down.y = e.clientY;
     down.t = now;
   });
-  const release = () => {
+  // On a touch screen an up or down swipe scrolls the page (touch-action:
+  // pan-y on the globe), and the browser cancels the drag as it takes over:
+  // no throw then either.
+  const release = (e: PointerEvent) => {
     if (!down) return;
     // Still for a moment before letting go: no throw.
-    if (performance.now() - down.t > 80) {
+    if (e.type === 'pointercancel' || performance.now() - down.t > 80) {
       speed.x = 0;
       speed.y = 0;
     }
@@ -253,7 +400,10 @@ function start(globe: HTMLElement) {
     e.preventDefault();
     if (down?.moved) return;
     const tile = (e.target as HTMLElement).closest<HTMLElement>('[data-tile]');
-    if (!tile) return;
+    // A click on the globe between tiles lets the picked one go.
+    if (!tile) return pick(null);
+    // The first click picks it and brings it to the middle; the next opens it.
+    if (picked?.el !== tile) return pick(tiles.find((t) => t.el === tile) ?? null);
     const title = tile.querySelector('a')!.getAttribute('aria-label')!;
     // Art pieces (they open their own page) carry no caption: the cheetah
     // names itself, and the rest are left unlabelled, as art.
@@ -273,6 +423,9 @@ function start(globe: HTMLElement) {
     held = true;
     dialog.showModal();
     fit();
+  });
+  addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && picked && !dialog.open) pick(null);
   });
   dialog.addEventListener('click', (e) => {
     if (e.target === dialog) dialog.close();

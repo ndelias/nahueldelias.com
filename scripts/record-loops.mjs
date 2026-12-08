@@ -15,10 +15,10 @@
 // and screenshotted at 1.5x pixel
 // ratio (their canvases draw at the device's ratio, so they stay sharp,
 // where zoom would blur them). Real-time video drops frames unevenly; this
-// doesn't, so a piece that repeats exactly (the cheetah's stride, the N
-// study's wave) loops without a seam when cut at a whole number of repeats.
-// One that never repeats (the cells, the LED board) runs a second longer,
-// and its last second cross-fades into its first.
+// doesn't, so a piece that repeats exactly (the cheetah's stride) loops
+// without a seam when cut at a whole number of repeats. One that never
+// repeats can set `fade`: it runs that much longer, and its last `fade`
+// seconds cross-fade into its first.
 //
 // Writes src/lab/motion/loops/<id>.mp4 and <id>.jpg (the still for tiles at
 // the globe's edge and for reduced motion). Needs ffmpeg. Dev only: nothing
@@ -221,9 +221,17 @@ const PLAY = {
 // Art: seconds to record, and whether the loop is cut or cross-faded.
 const ART = {
   cheetah: { seconds: 6.4, fade: 0 }, // 8 strides at 1.25 a second; the ground repeats too
-  'n-study': { seconds: (2 * Math.PI) / 0.4, fade: 0 }, // one turn of its wander, four of its wave
-  'cell-division': { seconds: 9, fade: 1 },
-  'led-board': { seconds: 8, fade: 1 },
+  "glass-n": { seconds: 5.6, fade: 0 }, // one pass of the stages
+  foam: { seconds: 6, fade: 0 }, // two bursts; a function of time, so it loops
+  hold: { seconds: 5.6, fade: 0, scale: 3 }, // UI, rebuilt alone: a slip, then a full hold
+  chips: { seconds: 5.6, fade: 0, scale: 3 }, // add two filters, drop them again
+  swipe: { seconds: 5.6, fade: 0, scale: 3 }, // a slip back, a swipe through, Undo
+  drag: { seconds: 5.6, fade: 0, scale: 3 }, // the top row to the bottom and back
+  vera: { seconds: 9, fade: 0, scale: 3 }, // one turn and one tilt
+  toggle: { seconds: 5.6, fade: 0, scale: 3 }, // through the four and back to Original
+  ticker: { seconds: 6.4, fade: 0, scale: 3 }, // UI, rebuilt alone: two sales and a sync, then a payout
+  toasts: { seconds: 6.6, fade: 0, scale: 3 }, // UI, rebuilt alone: three arrive, one swiped, two time out
+  tape: { seconds: 6.4, fade: 0, scale: 3 }, // UI, rebuilt alone: a flick, the wall, a catch on 100%
 };
 
 const only = process.argv.slice(2);
@@ -243,13 +251,15 @@ for (let i = 0; i < 150; i++) {
 
 const launch = () => chromium.launch({ channel: 'chrome' }).catch(() => chromium.launch());
 const FPS = 30;
-const encode = (out) => ['-an', '-c:v', 'libx264', '-preset', 'slow', '-crf', '30', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out];
+const encode = (out, crf = 30) => ['-an', '-c:v', 'libx264', '-preset', 'slow', '-crf', String(crf), '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out];
 
 async function recordArt(id, art) {
+  // UI pieces record sharper (art.scale), so they hold up opened large.
+  const z = art.scale ?? Z;
   const browser = await launch();
   rmSync(TMP, { recursive: true, force: true });
   mkdirSync(TMP, { recursive: true });
-  const p = await browser.newPage({ viewport: { width: 640, height: 480 }, deviceScaleFactor: Z });
+  const p = await browser.newPage({ viewport: { width: 640, height: 480 }, deviceScaleFactor: z });
   await p.addInitScript(() => {
     // No live reload: writing the last piece's video into src/ would
     // otherwise reload this one mid-recording.
@@ -275,7 +285,7 @@ async function recordArt(id, art) {
   const frames = Math.round((art.seconds + art.fade) * FPS);
   for (let i = 0; i < frames; i++) {
     await p.evaluate((ms) => window.__step(ms), 1000 / FPS);
-    const { data } = await cdp.send('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 0, width: 640, height: 480, scale: Z } });
+    const { data } = await cdp.send('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 0, width: 640, height: 480, scale: z } });
     writeFileSync(join(TMP, `f${String(i).padStart(4, '0')}.png`), Buffer.from(data, 'base64'));
   }
   await browser.close();
@@ -287,9 +297,9 @@ async function recordArt(id, art) {
     const f = art.fade;
     const L = art.seconds;
     const graph = `[0]split[a][b];[a]trim=${f}:${L + f},setpts=PTS-STARTPTS[main];[b]trim=0:${f},setpts=PTS-STARTPTS[head];[main][head]xfade=transition=fade:duration=${f}:offset=${L - f}`;
-    execFileSync('ffmpeg', [...input, '-filter_complex', graph, ...encode(mp4)]);
+    execFileSync('ffmpeg', [...input, '-filter_complex', graph, ...encode(mp4, art.scale ? 20 : 30)]);
   } else {
-    execFileSync('ffmpeg', [...input, ...encode(mp4)]);
+    execFileSync('ffmpeg', [...input, ...encode(mp4, art.scale ? 20 : 30)]);
   }
   execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', mp4, '-frames:v', '1', '-q:v', '4', join(OUT, `${id}.jpg`)]);
   console.log(`${id}: ${art.seconds.toFixed(1)}s, ${frames} frames`);

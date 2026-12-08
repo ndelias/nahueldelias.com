@@ -9,13 +9,40 @@ import Base from '../../layouts/Base.astro';
 import { motionPieces, pageHref, paginate } from '../../lib/motion';
 import { SCENES } from './apps';
 
+// Each loop's background colour and the box its moving parts cover
+// (scripts/loop-boxes.mjs), so a tile of any shape shows the whole piece.
+import boxesJson from './loops/boxes.json';
+const boxes: Record<string, { bg: string; box: number[] }> = boxesJson;
 const videos = import.meta.glob<string>('./loops/*.mp4', { query: '?url', import: 'default', eager: true });
 const stills = import.meta.glob<string>('./loops/*.jpg', { query: '?url', import: 'default', eager: true });
+
+// Pieces kept off the globe (2026-12-08, Nahuel). Scramble and settle (the
+// portrait in characters): he doesn't like how it looks. The rest: dense
+// screens where the motion barely shows, or effect demos. The pieces that
+// stay are being rebuilt one at a time as the moving part alone, large, on
+// its own colour.
+const OFF = new Set([
+  'scramble',
+  'split-balancer',
+  'read-to-sign',
+  'drop-swap',
+  'dot-number',
+  'dot-field',
+  'quote-rotator',
+  'cross-morph',
+  'hold-to-confirm', // rebuilt alone as art/hold
+  'swipe-delete', // rebuilt alone as art/swipe
+  'drag-reorder', // rebuilt alone as art/drag
+  'spring-toggle', // rebuilt alone as art/toggle
+  'number-ticker', // rebuilt alone as art/ticker
+  'toast-stack', // rebuilt alone as art/toasts
+  'tape-slider', // rebuilt alone as art/tape
+]);
 
 const pages = paginate(await motionPieces());
 const loops = pages.flatMap((pieces, i) =>
   pieces
-    .filter((p) => videos[`./loops/${p.id}.mp4`])
+    .filter((p) => videos[`./loops/${p.id}.mp4`] && !OFF.has(p.id))
     .map((p) => ({
       id: p.id,
       title: p.data.title,
@@ -31,9 +58,17 @@ const loops = pages.flatMap((pieces, i) =>
 // titled on its own page.
 const ART: Record<string, string> = {
   cheetah: 'Acinonyx jubatus',
-  'n-study': 'N study',
-  'cell-division': 'Cell division',
-  'led-board': 'LED board',
+  'glass-n': 'N, through glass blocks', // no text on its own page; this names the tile for screen readers
+  foam: 'Foam in a tray',
+  hold: 'Hold to sign',
+  chips: 'Filter chips',
+  swipe: 'Swipe to delete',
+  drag: 'Drag to reorder',
+  vera: "Vera's mark, turning",
+  toggle: 'Spring toggle',
+  ticker: 'Number ticker',
+  toasts: 'Toast stack',
+  tape: 'Tape slider',
 };
 for (const [id, title] of Object.entries(ART)) {
   if (!videos[`./loops/${id}.mp4`]) continue;
@@ -49,7 +84,7 @@ for (const [id, title] of Object.entries(ART)) {
         {/* The tiles are placed by globe.ts. Without JS they're a plain grid. */}
         <ul class="tiles">
           {loops.map((l) => (
-            <li class="tile" data-tile data-id={l.id} data-mode={l.live ? 'live' : 'video'} data-live={l.page}>
+            <li class="tile" data-tile data-box={boxes[l.id]?.box.join(' ')} style={boxes[l.id] ? `--bg: ${boxes[l.id].bg}` : undefined} data-id={l.id} data-mode={l.live ? 'live' : 'video'} data-live={l.page}>
               <a href={l.href} aria-label={l.title} draggable="false">
                 <video muted loop playsinline preload="none" poster={l.still} data-src={l.video} aria-hidden="true"></video>
               </a>
@@ -89,7 +124,9 @@ for (const [id, title] of Object.entries(ART)) {
   .globe {
     position: absolute;
     inset: 0;
-    touch-action: none;
+    /* A finger swiping up or down scrolls the page (to the footer); sideways
+       it turns the globe. A mouse drags it either way. */
+    touch-action: pan-y;
     cursor: grab;
     user-select: none;
   }
@@ -119,12 +156,15 @@ for (const [id, title] of Object.entries(ART)) {
     will-change: transform, opacity;
   }
   .tile a {
+    position: relative;
     display: block;
     width: 100%;
     height: 100%;
     border-radius: 6px;
     overflow: hidden;
-    background: var(--surface);
+    /* The piece's own background, round the recording where the tile is
+       wider or taller than it. */
+    background: var(--bg, var(--surface));
     /* Flat at rest. */
     box-shadow: 0 0 0 0 var(--frame), 0 0 0 0 transparent, 0 0 0 0 transparent;
     transition: box-shadow 250ms cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -134,7 +174,8 @@ for (const [id, title] of Object.entries(ART)) {
     --frame: #2a2825;
   }
   /* Pointed at: a white frame and a soft shadow, the same size as ever. */
-  .globe:not(.dragging) .tile a:hover {
+  .globe:not(.dragging) .tile a:hover,
+  .tile.picked a {
     box-shadow:
       0 0 0 8px var(--frame),
       0 0 0 9px rgb(0 0 0 / 0.06),
@@ -218,5 +259,11 @@ for (const [id, title] of Object.entries(ART)) {
     height: 100%;
     object-fit: cover;
     pointer-events: none;
+  }
+  /* In a tile, globe.ts sizes and places the recording (fit), so the whole
+     piece shows whatever the tile's shape. */
+  :global(html.js) .tile video {
+    position: absolute;
+    max-width: none;
   }
 </style>
