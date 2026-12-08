@@ -40,7 +40,7 @@ const ART = {
   vera: { seconds: 9, fade: 0, scale: 3 }, // one turn and one tilt
   toggle: { seconds: 5.6, fade: 0, scale: 3 }, // through the four and back to Original
   ticker: { seconds: 6.4, fade: 0, scale: 3 }, // UI, rebuilt alone: two sales and a sync, then a payout
-  toasts: { seconds: 6.6, fade: 0, scale: 3 }, // UI, rebuilt alone: three arrive, one swiped, two time out
+  toasts: { seconds: 6.6, fade: 0, scale: 3, still: 2.1 }, // UI, rebuilt alone: three arrive, one swiped, two time out; the still is the three stacked
   tape: { seconds: 6.4, fade: 0, scale: 3 }, // UI, rebuilt alone: a flick, the wall, a catch on 100%
   // The trace, then two characters; then the grid fades out to the orange
   // (`out`, to `bg`), so the loop starts again on an empty tile and traces in.
