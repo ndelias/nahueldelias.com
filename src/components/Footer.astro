@@ -1,0 +1,39 @@
+---
+// The site footer, on every page but the homepage (which closes on its
+// meadow): one line inviting work, a round button that writes to Nahuel,
+// then where else to find him and the site's pages. Always below the fold,
+// so its styles are in src/styles/deferred.css, and it brings that
+// stylesheet's loader with it (DeferredStyles): only its markup is in the
+// HTML the first paint waits on, and the longest pages sit at that budget.
+// A page that already loads it in its head (case studies) says so
+// (`deferred`), so the loader isn't in its HTML twice.
+import { LINKS, RESUME } from '../lib/home';
+import DeferredStyles from './DeferredStyles.astro';
+import Icon from './Icon.astro';
+
+interface Props {
+  /** The site's pages, as the frame's nav lists them. */
+  nav: { label: string; href: string }[];
+  /** The page loads deferred.css itself (DeferredStyles in its head). */
+  deferred?: boolean;
+}
+const { nav, deferred = false } = Astro.props;
+const email = LINKS.find((l) => l.href.startsWith('mailto:'))!.href;
+---
+{!deferred && <DeferredStyles />}
+<footer class="site-foot container">
+  <a class="say" href={email}>Let's build something.<span class="go"><Icon name="arrow-up-right" label="Email" /></span></a>
+  <div class="cols">
+    <div>
+      <p class="mono muted">Elsewhere</p>
+      <ul>
+        {LINKS.filter((l) => l.href !== email).map((l) => <li><a href={l.href}>{l.label}</a></li>)}
+        <li><a href={RESUME}>Resume</a></li>
+      </ul>
+    </div>
+    <div>
+      <p class="mono muted">Pages</p>
+      <ul>{nav.map((item) => <li><a href={item.href}>{item.label}</a></li>)}</ul>
+    </div>
+  </div>
+</footer>

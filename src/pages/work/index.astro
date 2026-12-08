@@ -21,7 +21,7 @@ const preloads = [lcp.light.avif ? { imagesrcset: lcp.light.avif, type: 'image/a
 ---
 <Base title="Work — Nahuel D'Elias" description="Work by Nahuel D'Elias, a product engineer: vers1ons, Vera and Bespoke." preload={['sans-400', 'sans-500', 'mono-400']}>
   {preloads.map((attrs) => <link slot="head" rel="preload" as="image" fetchpriority="high" {...attrs} />)}
-  <Frame contact>
+  <Frame contact footer={false}>
     <ViewToggle slot="top-center" />
     <main>
       <h1 class="visually-hidden">Nahuel D'Elias, product engineer: work</h1>

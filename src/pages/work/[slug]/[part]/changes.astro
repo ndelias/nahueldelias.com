@@ -23,7 +23,7 @@ const back = entryHref(part);
 ---
 <Base title={`What changed — ${part.data.title} — ${hub.data.title} — Nahuel D'Elias`} description={part.data.tagline} noindex>
   <DeferredStyles slot="head" />
-  <Frame>
+  <Frame deferred>
     <a slot="top-center" class="back" href={back}>(<Icon name="arrow-left" /> {part.data.title})</a>
     <main class="case container part-page">
       <article class="body">
