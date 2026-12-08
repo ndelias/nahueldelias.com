@@ -49,7 +49,7 @@ I built Cadence to see how people react to UI. A game is the fastest way I know 
 
    After that, a library of four or five games. Each one goes through the same loop as Cadence. Playtest it, change one thing at a time, keep what wins more games, and then put it in front of more people.
 
-**Meta** (approved): role 'Solo: design, engineering, and playtesting' · stack React, TypeScript, Vite, Vercel · dates.start 2026-12 · links.live https://cadence-game.vercel.app (repo private, no repo link) · short 'daily memory game'.
+**Meta** (approved): role 'Solo: design, engineering, and playtesting' · stack React, TypeScript, Vite, Vercel · dates.start 2026-12 · links.live https://cadence-game-eight.vercel.app (repo private, no repo link) · short 'daily memory game'.
 
 All copy approved 2026-12-08. Next: cover, poster, still, and reel.
 
