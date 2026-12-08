@@ -81,7 +81,6 @@ test('My work: vers1ons first with its parts, then a card for every other projec
   assert.ok(work.parts.every((h) => h.startsWith('/work/vers1ons/')), `a part outside vers1ons: ${work.parts}`);
   assert.deepEqual(work.cards, [
     ['Vera', '/work/vera/'],
-    ['Sourceline', '/studies/sourceline/'],
     ['Bespoke', '/studies/bespoke/'],
   ]);
   await ctx.close();
@@ -91,15 +90,15 @@ test('the cards show the product (the rest after the first paint); pointing at o
   // Only vers1ons' frame is in the HTML ready to load; the rest arrive after
   // the first paint, so they can't slow the largest paint on a phone.
   const html = await readFile(join(DIST, 'index.html'), 'utf8');
-  assert.equal((html.match(/<img data-later-src=/g) ?? []).length, 3);
+  assert.equal((html.match(/<img data-later-src=/g) ?? []).length, 2);
   const { ctx, page } = await open();
   await page.waitForFunction(() => !document.querySelector('img[data-later-src]'));
   const stills = await page.evaluate(() => [...document.querySelectorAll('[data-reel] .shot img')].map((i) => new URL(i.currentSrc || i.src, location.href).pathname));
-  assert.equal(stills.length, 4);
+  assert.equal(stills.length, 3);
   assert.ok(stills.every((s) => /\/still\./.test(s)), `a card without a frame of its product: ${stills}`);
   await page.waitForFunction(() => document.querySelector('.cursor-tip'));
   const cards = page.locator('[data-reel]');
-  for (const [i, src] of ['/media/vers1ons/reel.mp4', '/media/vera/reel.mp4', '/media/sourceline/reel.mp4', '/media/bespoke/v2-flow.mp4'].entries()) {
+  for (const [i, src] of ['/media/vers1ons/reel.mp4', '/media/vera/reel.mp4', '/media/bespoke/v2-flow.mp4'].entries()) {
     await cards.nth(i).scrollIntoViewIfNeeded();
     await cards.nth(i).hover();
     const state = await page.evaluate(() => {
@@ -121,7 +120,7 @@ test('until a card\'s frame is in, the card is a box drawn in characters, in the
   // In the page itself, so it's there from the first paint: a box for each
   // held-back frame, its edge in + - |.
   const html = await readFile(join(DIST, 'index.html'), 'utf8');
-  assert.equal((html.match(/<span class="load[ "]/g) ?? []).length, 3);
+  assert.equal((html.match(/<span class="load[ "]/g) ?? []).length, 2);
   const ctx = await browser.newContext({ viewport: DESKTOP });
   const page = await ctx.newPage();
   // Hold Vera's frame back (every size of it) until the box has been seen.
