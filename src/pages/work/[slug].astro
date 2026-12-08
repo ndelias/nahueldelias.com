@@ -26,6 +26,10 @@ export const getStaticPaths = (() =>
 
 const { entry } = Astro.props;
 const { data } = entry;
+// Read by <MobileDesign /> and <Comparisons /> in the entry's MDX, as on
+// part and study pages.
+Astro.locals.phones = data.phones;
+Astro.locals.comparisons = data.comparisons;
 const { Content } = await render(entry);
 const isHub = partsOf(entry).length > 0;
 const updated = await lastUpdated();
