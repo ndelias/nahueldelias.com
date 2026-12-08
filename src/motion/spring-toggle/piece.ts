@@ -36,7 +36,7 @@ define('spring-toggle', (stage, { reduce }) => {
   let width = ink.offsetWidth;
 
   const draw = () => {
-    ink.style.clipPath = `inset(0 ${(width - right.value).toFixed(2)}px 0 ${left.value.toFixed(2)}px round var(--pill-r, 999px))`;
+    ink.style.clipPath = `inset(0 ${(width - right.value).toFixed(2)}px 0 ${left.value.toFixed(2)}px round 999px)`;
   };
   const settle = () => {
     left.snap();
