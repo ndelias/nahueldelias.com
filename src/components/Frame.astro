@@ -4,7 +4,11 @@
 // bottom-center (/work puts the strip's controls there).
 //
 // Nav items render only once they have somewhere to go, the same rule as
-// sections: no dead links. The name leads home (/, the About page). On
+// sections: no dead links. The name leads home (/, the About page). The
+// rest sits in a row: the theme switch, the pages, and Contact. Without JS
+// the theme switch doesn't render. The current page sits on a black pill
+// (the ink; light in dark). Any other link, hovered, tips up like a block
+// to show the same pill. On
 // /work (`contact`), the bottom-right corner carries the resume (a new tab)
 // and Contact (email), small.
 import { getCollection } from 'astro:content';
@@ -39,13 +43,20 @@ const bottom = Astro.slots.has('bottom-start') || Astro.slots.has('bottom-center
 ---
 <div class="frame">
   <header class="corner top mono">
-    <a class="name" href="/" aria-current={current('/')}>Nahuel D'Elias<span class="role muted"> · Product engineer</span></a>
+    <a class="name" href="/" aria-current={current('/')}>Nahuel D'Elias</a>
     {Astro.slots.has('top-center') && <div class="center"><slot name="top-center" /></div>}
-    <div class="end">
-      <nav aria-label="Primary">
-        {NAV.map((item) => <a href={item.href} aria-current={current(item.href)}>{item.label}</a>)}
-      </nav>
+    <div class="end pills">
       <ThemeToggle />
+      <nav class="pages" aria-label="Primary">
+        {NAV.map((item) => (
+          <a href={item.href} aria-current={current(item.href)}>
+            <span class="cube"><span class="face">{item.label}</span><span class="face down" aria-hidden="true">{item.label}</span></span>
+          </a>
+        ))}
+      </nav>
+      <a class="cta" href={CONTACT}>
+        <span class="cube"><span class="face">Contact</span><span class="face down" aria-hidden="true">Contact</span></span>
+      </a>
     </div>
   </header>
 
@@ -106,20 +117,128 @@ const bottom = Astro.slots.has('bottom-start') || Astro.slots.has('bottom-center
     grid-column: 3;
     justify-self: end;
   }
-  .end,
-  nav,
   .contact {
     display: flex;
     align-items: baseline;
     gap: var(--space-24);
   }
-  /* The current page in ink, the rest muted. */
-  nav a:not([aria-current]) {
+  .top {
+    align-items: center;
+  }
+
+  /* The links: plain text, and the current page on a black pill (the ink,
+     so it inverts in dark). Each link is 44px tall with a 6px clear band top
+     and bottom, so its background is a 32px pill. */
+  .pills {
+    display: flex;
+    align-items: center;
+    gap: var(--space-8);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .pages {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: 44px;
+  }
+  .pages a,
+  .cta {
+    display: flex;
+    height: 44px;
+    border-block: 6px solid transparent;
+    border-radius: 22px;
+    background-clip: padding-box;
+  }
+  .pages a {
     color: var(--muted);
   }
-  .end :global(.theme-toggle) {
-    min-width: 0;
-    min-height: 0;
+  .pages a[aria-current] {
+    background-color: var(--ink);
+    color: var(--bg);
+  }
+  .pills :global(.theme-toggle) {
+    height: 44px;
+    color: var(--ink);
+  }
+  .pills a:hover {
+    text-decoration: none;
+    color: var(--ink);
+  }
+  .pages a[aria-current]:hover {
+    color: var(--bg);
+  }
+  .pills a:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+
+  /* Each label is a block with two faces: the label as it rests, and below
+     it the same label on the black pill. Hovered (or focused), the block
+     rolls up: the label folds away into its top edge as the pill unfolds
+     from the bottom one, the edge between them climbing as one. The current
+     page is already on its pill, so it stays. Only 2D scales, and none at
+     rest, so a resting link is drawn like any text (3D layers can land a
+     few pixels differently from one Chrome run to the next). The front face
+     stays in the flow, so the link keeps its width and its name. */
+  .cta {
+    color: var(--ink);
+    font-weight: 500;
+  }
+  .cube {
+    display: grid;
+    width: 100%;
+  }
+  .face {
+    grid-area: 1 / 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 14px;
+    border-radius: 16px;
+    transform-origin: 50% 0;
+    transition: transform 420ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .down {
+    background: var(--ink);
+    color: var(--bg);
+    transform-origin: 50% 100%;
+    transform: scaleY(0);
+  }
+  .pages a:not([aria-current]):focus-visible .face,
+  .cta:focus-visible .face {
+    transform: scaleY(0);
+  }
+  .pages a:not([aria-current]):focus-visible .down,
+  .cta:focus-visible .down {
+    transform: none;
+  }
+  @media (hover: hover) {
+    .pages a:not([aria-current]):hover .face,
+    .cta:hover .face {
+      transform: scaleY(0);
+    }
+    .pages a:not([aria-current]):hover .down,
+    .cta:hover .down {
+      transform: none;
+    }
+  }
+  /* Reduced motion: the pill fades in over the label instead. */
+  @media (prefers-reduced-motion: reduce) {
+    .face {
+      transform: none !important;
+      transition: none;
+    }
+    .down {
+      opacity: 0;
+      transition: opacity 150ms;
+    }
+    .pages a:not([aria-current]):is(:hover, :focus-visible) .down,
+    .cta:is(:hover, :focus-visible) .down {
+      opacity: 1;
+    }
   }
 
   /* Phone: two-row header in the flow (name + toggle, then nav), 44px targets. */
@@ -130,8 +249,9 @@ const bottom = Astro.slots.has('bottom-start') || Astro.slots.has('bottom-center
     }
     .top {
       grid-template-columns: minmax(0, 1fr) auto;
-      grid-template-areas: 'name toggle' 'nav view';
+      grid-template-areas: 'name view' 'pills pills';
       align-items: start;
+      row-gap: var(--space-8);
     }
     .name {
       grid-area: name;
@@ -140,32 +260,17 @@ const bottom = Astro.slots.has('bottom-start') || Astro.slots.has('bottom-center
       justify-content: center;
       min-height: 44px;
     }
-    .role {
-      display: block;
-    }
     .top .center {
       grid-area: view;
       justify-self: end;
     }
-    .end {
-      display: contents;
+    .pills {
+      grid-area: pills;
+      justify-self: start;
+      font-size: 14px;
     }
-    nav {
-      grid-area: nav;
-      gap: 0;
-    }
-    nav a {
-      display: inline-flex;
-      align-items: center;
-      min-width: 44px;
-      min-height: 44px;
-      padding-right: var(--space-24);
-    }
-    /* Display stays with ThemeToggle, which hides it without JS. */
-    .end :global(.theme-toggle) {
-      grid-area: toggle;
-      min-width: 44px;
-      min-height: 44px;
+    .face {
+      padding: 0 11px;
     }
     /* Positioned, so it paints over the page's own positioned layers (the
        homepage strip's fade). */
