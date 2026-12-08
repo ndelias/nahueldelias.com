@@ -39,7 +39,11 @@ export default function lab() {
     hooks: {
       'astro:config:setup': ({ command, config, injectRoute }) => {
         root = config.root;
-        if (command === 'dev') injectRoute({ pattern: '/_lab/[...path]', entrypoint: './src/lab/page.astro' });
+        if (command === 'dev') {
+          injectRoute({ pattern: '/_lab/[...path]', entrypoint: './src/lab/page.astro' });
+          // /motion as a globe of loops (src/lab/motion/).
+          injectRoute({ pattern: '/_lab/motion', entrypoint: './src/lab/motion/page.astro' });
+        }
       },
       'astro:server:setup': ({ server }) => {
         const dir = fileURLToPath(new URL('src/settings/', root));
