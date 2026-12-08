@@ -42,6 +42,11 @@ const ART = {
   ticker: { seconds: 6.4, fade: 0, scale: 3 }, // UI, rebuilt alone: two sales and a sync, then a payout
   toasts: { seconds: 6.6, fade: 0, scale: 3 }, // UI, rebuilt alone: three arrive, one swiped, two time out
   tape: { seconds: 6.4, fade: 0, scale: 3 }, // UI, rebuilt alone: a flick, the wall, a catch on 100%
+  // The trace, then two characters; then the grid fades out to the orange
+  // (`out`, to `bg`), so the loop starts again on an empty tile and traces in.
+  // Its still is from 4s in, the grid drawn and the first character there:
+  // its first frame is an empty tile.
+  cadence: { seconds: 9.8, fade: 0, scale: 3, out: 0.5, bg: '0xff4f24', still: 4 },
 };
 
 const only = process.argv.slice(2);
@@ -108,10 +113,14 @@ async function recordArt(id, art) {
     const L = art.seconds;
     const graph = `[0]split[a][b];[a]trim=${f}:${L + f},setpts=PTS-STARTPTS[main];[b]trim=0:${f},setpts=PTS-STARTPTS[head];[main][head]xfade=transition=fade:duration=${f}:offset=${L - f}`;
     execFileSync('ffmpeg', [...input, '-filter_complex', graph, ...encode(mp4, art.scale ? 20 : 30)]);
+  } else if (art.out) {
+    // Its last `out` seconds fade to its background: the loop's first frame.
+    const fade = `fade=t=out:st=${art.seconds - art.out}:d=${art.out}:color=${art.bg}`;
+    execFileSync('ffmpeg', [...input, '-vf', fade, ...encode(mp4, art.scale ? 20 : 30)]);
   } else {
     execFileSync('ffmpeg', [...input, ...encode(mp4, art.scale ? 20 : 30)]);
   }
-  execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', mp4, '-frames:v', '1', '-q:v', '4', join(OUT, `${id}.jpg`)]);
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-ss', String(art.still ?? 0), '-i', mp4, '-frames:v', '1', '-q:v', '4', join(OUT, `${id}.jpg`)]);
   console.log(`${id}: ${art.seconds.toFixed(1)}s, ${frames} frames`);
 }
 

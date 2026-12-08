@@ -15,4 +15,5 @@ export const PIECES: Record<string, string> = {
   ticker: 'Number ticker',
   toasts: 'Toast stack',
   tape: 'Tape slider',
+  cadence: "Cadence's daily tile",
 };

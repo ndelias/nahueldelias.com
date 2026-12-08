@@ -442,14 +442,18 @@ function start(globe: HTMLElement) {
   place();
   requestAnimationFrame(frame);
   // The stills: the middle tile's is in the page, preloaded; the rest are
-  // asked for once that first paint is out, so they don't queue ahead of it.
-  // Until then a tile shows its piece's background colour.
-  requestAnimationFrame(() =>
-    setTimeout(() => {
-      for (const t of tiles) if (!t.video.getAttribute('poster')) t.video.poster = t.video.dataset.poster!;
-      sample();
-    }),
-  );
+  // asked for once the page has loaded (that still included) and two frames
+  // more, so its paint is out before they queue for the connection. Until
+  // then a tile shows its piece's background colour.
+  const rest = () =>
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        for (const t of tiles) if (!t.video.getAttribute('poster')) t.video.poster = t.video.dataset.poster!;
+        sample();
+      }),
+    );
+  if (document.readyState === 'complete') rest();
+  else addEventListener('load', rest, { once: true });
 }
 
 export {};
