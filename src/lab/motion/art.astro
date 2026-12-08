@@ -5,9 +5,12 @@
 // share nothing with the site's tokens. Dev only (src/lab/integration.mjs).
 import type { GetStaticPaths } from 'astro';
 
-const pieces = import.meta.glob<{ default: (props: object) => unknown; title: string }>('./art/*.astro', { eager: true });
+// getStaticPaths runs on its own, before the rest of this script, so it
+// globs the pieces itself.
 export const getStaticPaths = (() =>
-  Object.keys(pieces).map((path) => ({ params: { id: path.slice(6, -6) } }))) satisfies GetStaticPaths;
+  Object.keys(import.meta.glob('./art/*.astro')).map((path) => ({ params: { id: path.slice(6, -6) } }))) satisfies GetStaticPaths;
+
+const pieces = import.meta.glob<{ default: (props: object) => unknown }>('./art/*.astro', { eager: true });
 
 const { id } = Astro.params;
 const Piece = pieces[`./art/${id}.astro`].default;

@@ -11,6 +11,9 @@
 export interface Scene {
   /** The frame behind everything. */
   tile: string;
+  /** Opened from the globe as the piece itself, to try; otherwise its
+   *  recording plays. */
+  live?: boolean;
   /** The component's colors. */
   tokens: Record<string, string>;
 }
@@ -40,13 +43,13 @@ export const SCENES: Record<string, Scene> = {
   'read-to-sign': { tile: '#0a0a0b', tokens: {} },
   'split-balancer': { tile: '#0a0a0b', tokens: {} },
   'tape-slider': { tile: '#0a0a0b', tokens: {} },
-  // Invented apps.
-  'drag-reorder': { tile: '#3d5f88', tokens: light('#1d1d1f') },
-  'spring-toggle': { tile: '#141012', tokens: light('#D6336C', '#2A0F1A') },
+  // Invented apps. The live ones open as the piece itself, to try.
+  'drag-reorder': { live: true, tile: '#3d5f88', tokens: light('#1d1d1f') },
+  'spring-toggle': { live: true, tile: '#141012', tokens: light('#D6336C', '#2A0F1A') },
   'number-ticker': { tile: '#7F98B4', tokens: light('#0E8F5E', '#0B2A1E') },
-  'swipe-delete': { tile: '#B8D8C0', tokens: { ...light('#1F5FD6', '#0D1B33'), '--warn': '#E5484D' } },
+  'swipe-delete': { live: true, tile: '#B8D8C0', tokens: { ...light('#1F5FD6', '#0D1B33'), '--warn': '#E5484D' } },
   'toast-stack': { tile: '#e0a650', tokens: light('#0a64d8') },
-  'hold-to-confirm': { tile: '#2E4740', tokens: { ...light('#3E63F5', '#101830'), '--bg': '#F5F7FF' } },
+  'hold-to-confirm': { live: true, tile: '#2E4740', tokens: { ...light('#3E63F5', '#101830'), '--bg': '#F5F7FF' } },
   'quote-rotator': { tile: '#ffffff', tokens: {} },
   'cross-morph': { tile: '#ffffff', tokens: {} },
   'dot-field': { tile: '#ffffff', tokens: {} },

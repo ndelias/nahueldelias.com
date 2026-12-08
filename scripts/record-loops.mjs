@@ -7,11 +7,24 @@
 //
 //   node scripts/record-loops.mjs [piece ...]   (starts astro dev itself)
 //
+// The art pieces (/_lab/motion/art/<id>) aren't played: they run on their
+// own, untouched. They're rendered frame by frame on a clock of our own
+// (performance.now and requestAnimationFrame replaced in the page, stepped
+// by hand; Playwright's own screenshots wait on the page's frames, which
+// this holds, so they're taken over CDP), a thirtieth of a second a step,
+// and screenshotted at 1.5x pixel
+// ratio (their canvases draw at the device's ratio, so they stay sharp,
+// where zoom would blur them). Real-time video drops frames unevenly; this
+// doesn't, so a piece that repeats exactly (the cheetah's stride, the N
+// study's wave) loops without a seam when cut at a whole number of repeats.
+// One that never repeats (the cells, the LED board) runs a second longer,
+// and its last second cross-fades into its first.
+//
 // Writes src/lab/motion/loops/<id>.mp4 and <id>.jpg (the still for tiles at
 // the globe's edge and for reduced motion). Needs ffmpeg. Dev only: nothing
 // here reaches dist/.
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { chromium } from 'playwright-core';
 
@@ -205,8 +218,16 @@ const PLAY = {
   },
 };
 
+// Art: seconds to record, and whether the loop is cut or cross-faded.
+const ART = {
+  cheetah: { seconds: 6.4, fade: 0 }, // 8 strides at 1.25 a second; the ground repeats too
+  'n-study': { seconds: (2 * Math.PI) / 0.4, fade: 0 }, // one turn of its wander, four of its wave
+  'cell-division': { seconds: 9, fade: 1 },
+  'led-board': { seconds: 8, fade: 1 },
+};
+
 const only = process.argv.slice(2);
-const ids = Object.keys(PLAY).filter((id) => !only.length || only.includes(id));
+const ids = [...Object.keys(PLAY), ...Object.keys(ART)].filter((id) => !only.length || only.includes(id));
 
 mkdirSync(OUT, { recursive: true });
 const up = await fetch(`http://localhost:${PORT}/`).then(() => true, () => false);
@@ -221,7 +242,64 @@ for (let i = 0; i < 150; i++) {
 }
 
 const launch = () => chromium.launch({ channel: 'chrome' }).catch(() => chromium.launch());
+const FPS = 30;
+const encode = (out) => ['-an', '-c:v', 'libx264', '-preset', 'slow', '-crf', '30', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out];
+
+async function recordArt(id, art) {
+  const browser = await launch();
+  rmSync(TMP, { recursive: true, force: true });
+  mkdirSync(TMP, { recursive: true });
+  const p = await browser.newPage({ viewport: { width: 640, height: 480 }, deviceScaleFactor: Z });
+  await p.addInitScript(() => {
+    // No live reload: writing the last piece's video into src/ would
+    // otherwise reload this one mid-recording.
+    window.WebSocket = class {
+      addEventListener() {}
+      send() {}
+      close() {}
+    };
+    let now = 0;
+    let queue = [];
+    performance.now = () => now;
+    window.requestAnimationFrame = (cb) => queue.push(cb);
+    window.__step = (ms) => {
+      now += ms;
+      const run = queue;
+      queue = [];
+      for (const cb of run) cb(now);
+    };
+  });
+  await p.goto(`http://localhost:${PORT}/_lab/motion/art/${id}`, { waitUntil: 'networkidle' });
+  await p.evaluate(() => document.fonts.ready);
+  const cdp = await p.context().newCDPSession(p);
+  const frames = Math.round((art.seconds + art.fade) * FPS);
+  for (let i = 0; i < frames; i++) {
+    await p.evaluate((ms) => window.__step(ms), 1000 / FPS);
+    const { data } = await cdp.send('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 0, width: 640, height: 480, scale: Z } });
+    writeFileSync(join(TMP, `f${String(i).padStart(4, '0')}.png`), Buffer.from(data, 'base64'));
+  }
+  await browser.close();
+  const mp4 = join(OUT, `${id}.mp4`);
+  const input = ['-v', 'error', '-y', '-framerate', String(FPS), '-i', join(TMP, 'f%04d.png')];
+  if (art.fade) {
+    // Play from `fade` to the end, and over its last `fade` seconds bring in
+    // the first `fade`: the loop ends where it starts.
+    const f = art.fade;
+    const L = art.seconds;
+    const graph = `[0]split[a][b];[a]trim=${f}:${L + f},setpts=PTS-STARTPTS[main];[b]trim=0:${f},setpts=PTS-STARTPTS[head];[main][head]xfade=transition=fade:duration=${f}:offset=${L - f}`;
+    execFileSync('ffmpeg', [...input, '-filter_complex', graph, ...encode(mp4)]);
+  } else {
+    execFileSync('ffmpeg', [...input, ...encode(mp4)]);
+  }
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', mp4, '-frames:v', '1', '-q:v', '4', join(OUT, `${id}.jpg`)]);
+  console.log(`${id}: ${art.seconds.toFixed(1)}s, ${frames} frames`);
+}
+
 for (const id of ids) {
+  if (ART[id]) {
+    await recordArt(id, ART[id]);
+    continue;
+  }
   // A fresh browser each time: reusing one across recordings left a grey
   // band along the bottom of some videos.
   const browser = await launch();
@@ -244,7 +322,7 @@ for (const id of ids) {
   await browser.close();
   const raw = join(TMP, readdirSync(TMP).find((f) => f.endsWith('.webm')));
   const mp4 = join(OUT, `${id}.mp4`);
-  execFileSync('ffmpeg', ['-v', 'error', '-y', '-ss', String(lead), '-i', raw, '-t', String(length), '-an', '-c:v', 'libx264', '-preset', 'slow', '-crf', '30', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', mp4]);
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-ss', String(lead), '-i', raw, '-t', String(length), ...encode(mp4)]);
   execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', mp4, '-frames:v', '1', '-q:v', '4', join(OUT, `${id}.jpg`)]);
   console.log(`${id}: ${length.toFixed(1)}s`);
 }

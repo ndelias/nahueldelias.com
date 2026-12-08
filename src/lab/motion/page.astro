@@ -7,6 +7,7 @@
 import Frame from '../../components/Frame.astro';
 import Base from '../../layouts/Base.astro';
 import { motionPieces, pageHref, paginate } from '../../lib/motion';
+import { SCENES } from './apps';
 
 const videos = import.meta.glob<string>('./loops/*.mp4', { query: '?url', import: 'default', eager: true });
 const stills = import.meta.glob<string>('./loops/*.jpg', { query: '?url', import: 'default', eager: true });
@@ -21,8 +22,24 @@ const loops = pages.flatMap((pieces, i) =>
       video: videos[`./loops/${p.id}.mp4`],
       still: stills[`./loops/${p.id}.jpg`],
       href: `${pageHref(i + 1)}#${p.id}-title`,
+      live: !!SCENES[p.id]?.live,
+      page: undefined as string | undefined,
     })),
 );
+// The art pieces (src/lab/motion/art/), recorded the same way, and opened
+// as themselves: moving over them is the point. Each is named as it's
+// titled on its own page.
+const ART: Record<string, string> = {
+  cheetah: 'Acinonyx jubatus',
+  'n-study': 'N study',
+  'cell-division': 'Cell division',
+  'led-board': 'LED board',
+};
+for (const [id, title] of Object.entries(ART)) {
+  if (!videos[`./loops/${id}.mp4`]) continue;
+  const page = `/_lab/motion/art/${id}`;
+  loops.push({ id, title, video: videos[`./loops/${id}.mp4`], still: stills[`./loops/${id}.jpg`], href: page, live: true, page });
+}
 ---
 <Base title="Motion globe · Design lab" description="/motion as a globe of loops." noindex preload={['sans-500', 'mono-400']}>
   <Frame>
@@ -32,7 +49,7 @@ const loops = pages.flatMap((pieces, i) =>
         {/* The tiles are placed by globe.ts. Without JS they're a plain grid. */}
         <ul class="tiles">
           {loops.map((l) => (
-            <li class="tile" data-tile data-id={l.id}>
+            <li class="tile" data-tile data-id={l.id} data-mode={l.live ? 'live' : 'video'} data-live={l.page}>
               <a href={l.href} aria-label={l.title} draggable="false">
                 <video muted loop playsinline preload="none" poster={l.still} data-src={l.video} aria-hidden="true"></video>
               </a>
@@ -40,11 +57,13 @@ const loops = pages.flatMap((pieces, i) =>
           ))}
         </ul>
       </div>
-      {/* A tile opens its piece here, over the globe, live: the page never
-          changes. The piece runs in a frame at its 640x480 size, scaled to fit. */}
+      {/* A tile opens here, over the globe: its recording, or for a live
+          piece the piece itself, in a frame at its 640x480 size, scaled to
+          fit. The page never changes. */}
       <dialog class="open" aria-label="Motion piece" data-open>
         <div class="view" data-view>
           <iframe title="" data-frame></iframe>
+          <video muted loop playsinline data-player></video>
         </div>
         <p class="name" data-name></p>
       </dialog>
@@ -57,6 +76,10 @@ const loops = pages.flatMap((pieces, i) =>
 </script>
 
 <style>
+  /* The header stays above the globe, so its links can be used. */
+  :global(header) {
+    z-index: 300;
+  }
   .globe-page {
     position: relative;
     height: 100vh;
@@ -89,8 +112,9 @@ const loops = pages.flatMap((pieces, i) =>
     position: absolute;
     top: 0;
     left: 0;
-    width: var(--tile-w, 240px);
-    aspect-ratio: 4 / 3;
+    /* Width and height are set per tile by globe.ts: tiles come in a few shapes. */
+    width: 240px;
+    height: 180px;
     transform-origin: 50% 50%;
     will-change: transform, opacity;
   }
@@ -101,17 +125,21 @@ const loops = pages.flatMap((pieces, i) =>
     border-radius: 6px;
     overflow: hidden;
     background: var(--surface);
-    box-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 8px 24px -12px rgb(0 0 0 / 0.18);
+    /* Flat at rest. */
+    box-shadow: 0 0 0 0 var(--frame), 0 0 0 0 transparent, 0 0 0 0 transparent;
+    transition: box-shadow 250ms cubic-bezier(0.2, 0.7, 0.2, 1);
+    --frame: #fff;
   }
-  /* The picked tile: lifted off the globe. */
-  .tile a {
-    transition: box-shadow 400ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  :global(html.dark) .tile a {
+    --frame: #2a2825;
   }
-  .tile.is-picked a {
+  /* Pointed at: a white frame and a soft shadow, the same size as ever. */
+  .globe:not(.dragging) .tile a:hover {
     box-shadow:
-      0 0 0 1px rgb(0 0 0 / 0.06),
-      0 24px 60px -18px rgb(0 0 0 / 0.45);
-    cursor: zoom-in;
+      0 0 0 8px var(--frame),
+      0 0 0 9px rgb(0 0 0 / 0.06),
+      0 40px 70px -24px rgb(0 0 0 / 0.32);
+    cursor: pointer;
   }
   .tile a:focus-visible {
     outline: 2px solid var(--accent);
@@ -148,6 +176,16 @@ const loops = pages.flatMap((pieces, i) =>
     border-radius: 10px;
     overflow: hidden;
     box-shadow: 0 30px 80px -30px rgb(0 0 0 / 0.35);
+  }
+  .view[data-mode='live'] video,
+  .view[data-mode='video'] iframe {
+    display: none;
+  }
+  .view video {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
   }
   .view iframe {
     display: block;

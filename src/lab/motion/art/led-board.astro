@@ -1,0 +1,167 @@
+---
+// A panel of amber LEDs showing water: drops land and ripples run out,
+// cross, and fade. Each LED can only be one of six brightnesses, like a real
+// board driven at a few levels, so the rings come out stepped rather than
+// smooth, and a lit LED has a soft glow round it that the dark ones don't.
+// The LEDs are drawn once per level as sprites, then stamped: 3,072 of them
+// a frame.
+//
+// Drops land on their own every so often. Moving the pointer trails small
+// ones; a click drops a big one. Reduced motion: the board holds one frame
+// of rings, and a click draws a ring where it lands.
+//
+// Its own system: amber on black, no type.
+---
+<div class="led" data-led>
+  <canvas width="640" height="480" aria-label="An amber LED board showing ripples spreading across water" role="img" data-canvas></canvas>
+</div>
+
+<style>
+  .led {
+    position: absolute;
+    inset: 0;
+    background: #0b0a09;
+    cursor: crosshair;
+  }
+  canvas {
+    position: absolute;
+    inset: 0;
+    width: 640px;
+    height: 480px;
+  }
+</style>
+
+<script>
+  const PITCH = 10; // px between LEDs
+  const COLS = 64;
+  const ROWS = 48;
+  const LEVELS = 6; // brightnesses an LED can show, off included
+  const SPEED = 120; // px a second a ring runs
+  const LIFE = 3.2; // seconds a ring lasts
+
+  const root = document.querySelector<HTMLElement>('[data-led]')!;
+  const canvas = root.querySelector<HTMLCanvasElement>('[data-canvas]')!;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const dpr = devicePixelRatio || 1;
+  canvas.width = 640 * dpr;
+  canvas.height = 480 * dpr;
+  const g = canvas.getContext('2d')!;
+  g.scale(dpr, dpr);
+
+  // One sprite per level: an unlit LED is a dim lens; a lit one is an amber
+  // core, a hot centre, and a glow that reaches toward its neighbours.
+  const SIZE = PITCH * 2;
+  const sprites = Array.from({ length: LEVELS }, (_, level) => {
+    const c = document.createElement('canvas');
+    c.width = c.height = SIZE * dpr;
+    const s = c.getContext('2d')!;
+    s.scale(dpr, dpr);
+    const k = level / (LEVELS - 1);
+    const mid = SIZE / 2;
+    if (k > 0) {
+      const glow = s.createRadialGradient(mid, mid, 0, mid, mid, PITCH);
+      glow.addColorStop(0, `rgb(255 150 30 / ${0.28 * k})`);
+      glow.addColorStop(1, 'rgb(255 150 30 / 0)');
+      s.fillStyle = glow;
+      s.fillRect(0, 0, SIZE, SIZE);
+    }
+    const lens = s.createRadialGradient(mid - 0.8, mid - 0.8, 0, mid, mid, 3.4);
+    const r = Math.round(34 + (255 - 34) * k);
+    const gr = Math.round(28 + (176 - 28) * k);
+    const b = Math.round(22 + (60 - 22) * k ** 1.5);
+    lens.addColorStop(0, k > 0.6 ? `rgb(255 ${Math.round(225 + 20 * k)} 190)` : `rgb(${r + 12} ${gr + 10} ${b + 8})`);
+    lens.addColorStop(1, `rgb(${r} ${gr} ${b})`);
+    s.fillStyle = lens;
+    s.beginPath();
+    s.arc(mid, mid, 3.4, 0, Math.PI * 2);
+    s.fill();
+    return c;
+  });
+
+  type Drop = { x: number; y: number; at: number; size: number };
+  const drops: Drop[] = [];
+  let time = 0;
+
+  // How lit the water is at (x, y): each ring is a narrow crest with a
+  // fainter one trailing it, fading as it spreads and ages. Where rings
+  // cross, an LED shows the brighter one rather than the sum: summed, the
+  // crossings draw stray straight lines across the board.
+  function light(x: number, y: number) {
+    let v = 0;
+    for (const d of drops) {
+      const age = time - d.at;
+      if (age < 0) continue;
+      const out = Math.hypot(x - d.x, y - d.y) - age * SPEED;
+      if (out > 14 || out < -60) continue;
+      const fade = (1 - age / LIFE) * d.size;
+      const crest = Math.exp(-(out * out) / 60);
+      const trail = 0.45 * Math.exp(-((out + 34) * (out + 34)) / 70);
+      v = Math.max(v, fade * Math.max(crest, trail));
+    }
+    return v;
+  }
+
+  function draw() {
+    g.fillStyle = '#0b0a09';
+    g.fillRect(0, 0, 640, 480);
+    for (let row = 0; row < ROWS; row++) {
+      for (let col = 0; col < COLS; col++) {
+        const x = (col + 0.5) * PITCH;
+        const y = (row + 0.5) * PITCH;
+        // A faint swell under everything, so the dark isn't dead.
+        const swell = 0.06 + 0.05 * Math.sin(x * 0.03 + time * 0.7) * Math.sin(y * 0.04 - time * 0.5);
+        const v = Math.max(0, Math.min(1, swell + light(x, y)));
+        const level = Math.min(LEVELS - 1, Math.floor(v * LEVELS));
+        g.drawImage(sprites[level], x - PITCH, y - PITCH, SIZE, SIZE);
+      }
+    }
+  }
+
+  const drop = (x: number, y: number, size: number) => {
+    drops.push({ x, y, at: time, size });
+    if (drops.length > 24) drops.shift();
+  };
+
+  let seed = 11;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  let nextDrop = 0;
+  let lastTrail = 0;
+  let last = performance.now();
+  function tick(now: number) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    time += dt;
+    if (time > nextDrop) {
+      drop(60 + rand() * 520, 50 + rand() * 380, 0.9 + rand() * 0.4);
+      nextDrop = time + 0.9 + rand() * 1.4;
+    }
+    while (drops.length && time - drops[0].at > LIFE) drops.shift();
+    draw();
+    requestAnimationFrame(tick);
+  }
+
+  const local = (e: MouseEvent) => {
+    const r = root.getBoundingClientRect();
+    return [((e.clientX - r.left) / r.width) * 640, ((e.clientY - r.top) / r.height) * 480] as const;
+  };
+  root.addEventListener('pointermove', (e) => {
+    if (reduce || time - lastTrail < 0.14) return;
+    lastTrail = time;
+    drop(...local(e), 0.45);
+  });
+  root.addEventListener('click', (e) => {
+    drop(...local(e), 1.5);
+    if (reduce) {
+      // Held still: show the ring a moment after it landed.
+      drops[drops.length - 1].at = time - 0.6;
+      draw();
+    }
+  });
+
+  // A board already in motion: a few rings at different ages.
+  for (const [x, y, age] of [[180, 160, 1.2], [460, 300, 0.5], [380, 110, 2.1], [140, 380, 1.7]]) {
+    drops.push({ x, y, at: -age, size: 1.1 });
+  }
+  draw();
+  if (!reduce) requestAnimationFrame(tick);
+</script>
