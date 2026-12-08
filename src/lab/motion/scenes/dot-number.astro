@@ -1,0 +1,14 @@
+---
+// Dot number, back in the first stat card of Vera's research page.
+import Vera from './Vera.astro';
+import shot from './vera/stats.jpg?url';
+const css = `
+& .piece { inset: 160px 330px 80px 84px; }
+& .dotnum { gap: 8px; }
+& .figure svg { max-height: 44px; }
+& .label { color: var(--ink); font-size: 17px; }
+& .picks { margin-top: 40px; gap: 4px; }
+& .picks button { padding: 5px 8px; }
+`;
+---
+<Vera id="dot-number" shot={shot} panel="131px 332px 90px 52px" radius={20} border css={css} />

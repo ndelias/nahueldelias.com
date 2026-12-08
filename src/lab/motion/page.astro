@@ -32,7 +32,7 @@ const loops = pages.flatMap((pieces, i) =>
         {/* The tiles are placed by globe.ts. Without JS they're a plain grid. */}
         <ul class="tiles">
           {loops.map((l) => (
-            <li class="tile" data-tile>
+            <li class="tile" data-tile data-id={l.id}>
               <a href={l.href} aria-label={l.title} draggable="false">
                 <video muted loop playsinline preload="none" poster={l.still} data-src={l.video} aria-hidden="true"></video>
               </a>
@@ -40,6 +40,14 @@ const loops = pages.flatMap((pieces, i) =>
           ))}
         </ul>
       </div>
+      {/* A tile opens its piece here, over the globe, live: the page never
+          changes. The piece runs in a frame at its 640x480 size, scaled to fit. */}
+      <dialog class="open" aria-label="Motion piece" data-open>
+        <div class="view" data-view>
+          <iframe title="" data-frame></iframe>
+        </div>
+        <p class="name" data-name></p>
+      </dialog>
     </main>
   </Frame>
 </Base>
@@ -95,9 +103,76 @@ const loops = pages.flatMap((pieces, i) =>
     background: var(--surface);
     box-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 8px 24px -12px rgb(0 0 0 / 0.18);
   }
+  /* The picked tile: lifted off the globe. */
+  .tile a {
+    transition: box-shadow 400ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .tile.is-picked a {
+    box-shadow:
+      0 0 0 1px rgb(0 0 0 / 0.06),
+      0 24px 60px -18px rgb(0 0 0 / 0.45);
+    cursor: zoom-in;
+  }
   .tile a:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 3px;
+  }
+  .open {
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    place-items: center;
+    align-content: center;
+    gap: 14px;
+  }
+  .open[open] {
+    display: grid;
+  }
+  .open::backdrop {
+    background: rgb(232 231 227 / 0.82);
+    backdrop-filter: blur(2px);
+  }
+  :global(html.dark) .open::backdrop {
+    background: rgb(22 21 19 / 0.82);
+  }
+  .view {
+    /* The frame's size on screen: as large as fits, 4:3. */
+    --w: min(86vw, calc(76vh * 4 / 3), 1040px);
+    width: var(--w);
+    aspect-ratio: 4 / 3;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 30px 80px -30px rgb(0 0 0 / 0.35);
+  }
+  .view iframe {
+    display: block;
+    width: 640px;
+    height: 480px;
+    border: 0;
+    transform-origin: 0 0;
+    transform: scale(calc(var(--k, 1)));
+  }
+  .name {
+    margin: 0;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: var(--text-mono-sm);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .open[open] .view {
+      animation: grow 260ms cubic-bezier(0.2, 0.7, 0.2, 1);
+    }
+    @keyframes grow {
+      from {
+        opacity: 0;
+        transform: scale(0.96);
+      }
+    }
   }
   video {
     display: block;

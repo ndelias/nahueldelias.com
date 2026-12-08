@@ -1,0 +1,56 @@
+---
+// Drop screen swap, between two of vers1ons' real drop screens on phones:
+// the drops list on the left and a drop's rules on the right.
+import Vers1ons from './Vers1ons.astro';
+import left from '../../../assets/work/vers1ons/licensing/drops/phone/04-drops.webp?url';
+import right from '../../../assets/work/vers1ons/licensing/drops/phone/05-rules.webp?url';
+import cover from './a-million-pixels.jpg?url';
+---
+<Vers1ons id="drop-swap">
+  <img class="side l" src={left} alt="" />
+  <img class="side r" src={right} alt="" />
+</Vers1ons>
+<style is:inline set:html={`html body .shot[data-shot='drop-swap'] [data-stage] .art { background: url(${cover}) center / cover; }`}></style>
+<style is:global>
+  html body .shot.shot[data-shot='drop-swap'] {
+    background: radial-gradient(70% 60% at 50% 45%, #1d1a2b, #0a0a0b);
+  }
+  html body .shot[data-shot='drop-swap'] .side {
+    position: absolute;
+    top: 56px;
+    width: 196px;
+    border: 7px solid #050505;
+    border-radius: 34px;
+    opacity: 0.6;
+  }
+  html body .shot[data-shot='drop-swap'] .side.l {
+    left: -64px;
+  }
+  html body .shot[data-shot='drop-swap'] .side.r {
+    right: -64px;
+  }
+  html body .shot[data-shot='drop-swap'] .piece {
+    inset: 34px 160px -40px;
+  }
+  html body .shot[data-shot='drop-swap'] [data-stage] .device {
+    width: 300px;
+    height: 460px;
+    border: 7px solid #050505;
+    border-radius: 40px;
+    background: #050505;
+    overflow: hidden;
+  }
+  html body .shot[data-shot='drop-swap'] [data-stage] .name {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-weight: 700;
+  }
+  html body .shot[data-shot='drop-swap'] [data-stage] .cta {
+    border: 1px solid var(--money);
+    background: color-mix(in srgb, var(--money) 10%, transparent);
+    color: var(--money);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+</style>

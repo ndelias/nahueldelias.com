@@ -43,6 +43,8 @@ export default function lab() {
           injectRoute({ pattern: '/_lab/[...path]', entrypoint: './src/lab/page.astro' });
           // /motion as a globe of loops (src/lab/motion/).
           injectRoute({ pattern: '/_lab/motion', entrypoint: './src/lab/motion/page.astro' });
+          injectRoute({ pattern: '/_lab/motion/piece/[id]', entrypoint: './src/lab/motion/piece.astro' });
+          injectRoute({ pattern: '/_lab/motion/art/[id]', entrypoint: './src/lab/motion/art.astro' });
         }
       },
       'astro:server:setup': ({ server }) => {

@@ -1,0 +1,112 @@
+---
+// Hold to confirm, in a contract: the last page of a sync licence on bond
+// paper, where holding the button signs it and the licensee's signature
+// writes itself onto the line.
+---
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=La+Belle+Aurore&display=swap" />
+<div class="nb" aria-hidden="true">
+  <article class="page">
+    <header><span>Night Swim, sync licence</span><span>Page 3 of 3</span></header>
+    <p><b>4.</b> <span class="sc">Term.</span> This licence runs for two years from the date below, in every territory, for one production only.</p>
+    <p><b>5.</b> <span class="sc">Fee.</span> The Licensee pays $4,800 on signing, divided among the writers as set out in the attached split sheet.</p>
+    <p><b>6.</b> <span class="sc">Credit.</span> Every writer and performer is credited as listed in Schedule A, in the end titles.</p>
+    <div class="signs">
+      <div><span class="hand">Ravyn Hale</span><small>Ravyn Hale, Licensor</small></div>
+      <div><span class="hand pending">Mara Quint</span><small>Mara Quint, Licensee</small></div>
+    </div>
+  </article>
+</div>
+
+<style is:global>
+  html body .shot[data-shot='hold-to-confirm'] {
+    --paper: #fcfcf9;
+    --type: #1e1d1a;
+    --navy: #1f2d4d;
+    font-family: 'Newsreader', serif;
+  }
+  html body .shot[data-shot='hold-to-confirm'] .page {
+    position: absolute;
+    top: -24px;
+    left: 112px;
+    right: 112px;
+    bottom: -40px;
+    padding: 44px 44px 0;
+    background: var(--paper);
+    color: var(--type);
+    font-size: 14.5px;
+    line-height: 1.55;
+    box-shadow: 0 30px 60px -30px rgb(0 0 0 / 0.55);
+  }
+  html body .shot[data-shot='hold-to-confirm'] .page header {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 22px;
+    color: #8a877f;
+    font-size: 11px;
+    font-style: italic;
+  }
+  html body .shot[data-shot='hold-to-confirm'] .page p {
+    margin: 0 0 10px;
+    text-align: justify;
+    hyphens: auto;
+  }
+  html body .shot[data-shot='hold-to-confirm'] .page b {
+    font-weight: 500;
+  }
+  html body .shot[data-shot='hold-to-confirm'] .sc {
+    font-variant: small-caps;
+    letter-spacing: 0.04em;
+  }
+  html body .shot[data-shot='hold-to-confirm'] .signs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 28px;
+    margin-top: 34px;
+  }
+  html body .shot[data-shot='hold-to-confirm'] .signs small {
+    display: block;
+    padding-top: 5px;
+    border-top: 1px solid var(--type);
+    color: #6d6a62;
+    font-size: 11px;
+  }
+  html body .shot[data-shot='hold-to-confirm'] .hand {
+    display: block;
+    height: 40px;
+    color: var(--navy);
+    font-family: 'La Belle Aurore', cursive;
+    font-size: 30px;
+    line-height: 48px;
+    white-space: nowrap;
+  }
+  /* The licensee signs as the hold completes, and unsigns with it. */
+  html body .shot[data-shot='hold-to-confirm'] .hand.pending {
+    clip-path: inset(0 100% 0 0);
+    transition: clip-path 200ms ease;
+  }
+  html body .shot[data-shot='hold-to-confirm']:has(.hold.is-done) .hand.pending {
+    clip-path: inset(0 0 0 0);
+    transition: clip-path 900ms cubic-bezier(0.4, 0, 0.2, 1) 150ms;
+  }
+
+  html body .shot[data-shot='hold-to-confirm'] .piece {
+    inset: 384px 112px 26px;
+  }
+  html body .shot[data-shot='hold-to-confirm'] [data-stage] .hold {
+    width: 210px;
+    height: 50px;
+    border-radius: 3px;
+    background: var(--paper);
+    box-shadow: inset 0 0 0 1px var(--navy);
+    color: var(--navy);
+    font-family: 'Newsreader', serif;
+    font-size: 17px;
+    font-style: italic;
+    font-weight: 400;
+  }
+  html body .shot[data-shot='hold-to-confirm'] [data-stage] .fill,
+  html body .shot[data-shot='hold-to-confirm'] [data-stage] .done {
+    background: var(--navy);
+    color: var(--paper);
+  }
+</style>

@@ -1,0 +1,35 @@
+.morph {
+  --lime: #c9f23c;
+  --body: color-mix(in srgb, var(--ink) 20%, var(--bg));
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+}
+.icon {
+  width: 168px;
+  height: 168px;
+}
+.steps {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--surface);
+}
+.steps button {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font-size: var(--text-caption);
+  cursor: pointer;
+}
+.steps button:hover {
+  color: var(--ink);
+}
+.steps [aria-pressed='true'] {
+  background: var(--bg);
+  box-shadow: 0 0 0 1px var(--line);
+  color: var(--ink);
+}

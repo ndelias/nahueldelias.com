@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // Records each /motion piece being used, as a short silent loop for the
-// globe (the design lab's /_lab/motion for now). Each piece plays alone in a
-// 480x360 frame, its caption and notes hidden, while a small script uses it
-// the way a person would: flips the toggle, drags the row, holds the button.
-// No cursor is drawn: the piece just moves.
+// globe (the design lab's /_lab/motion for now). Each piece plays in its
+// shot (/_lab/motion/piece/<id>: the piece on its app's color, with cropped
+// neighbors), while a small script uses it the way a person would: flips the
+// toggle, drags the row, holds the button. No cursor is drawn.
 //
-//   npm run build && node scripts/record-loops.mjs [piece ...]
+//   node scripts/record-loops.mjs [piece ...]   (starts astro dev itself)
 //
 // Writes src/lab/motion/loops/<id>.mp4 and <id>.jpg (the still for tiles at
 // the globe's edge and for reduced motion). Needs ffmpeg. Dev only: nothing
@@ -18,22 +18,16 @@ import { chromium } from 'playwright-core';
 const ROOT = resolve(import.meta.dirname, '..');
 const OUT = join(ROOT, 'src/lab/motion/loops');
 const TMP = join(ROOT, '.loops-tmp');
-// Laid out at 480x360 and drawn at twice that (html zoom), so the loop is
+// Laid out at 640x480 and drawn at twice that (html zoom), so the loop is
 // sharp when its tile passes the middle of the globe. Coordinates below are
 // in the zoomed frame.
-const Z = 2;
-const W = 480 * Z;
-const H = 360 * Z;
-const PORT = 4394;
+const Z = 1.5;
+const W = 640 * Z;
+const H = 480 * Z;
+// The lab's dev server, if it's already up (port 4340, .claude/launch.json);
+// otherwise one of its own.
+const PORT = Number(process.env.PORT ?? 4340);
 
-// Which page's HTML each piece is in (src/lib/motion.ts pages them).
-async function pageOf(id) {
-  for (const page of ['/motion/', '/motion/2/', '/motion/3/', '/motion/4/']) {
-    const html = await fetch(`http://localhost:${PORT}${page}`).then((r) => (r.ok ? r.text() : ''));
-    if (html.includes(`data-piece="${id}"`)) return page;
-  }
-  throw new Error(`${id}: not on any /motion page`);
-}
 
 const wait = (p, ms) => p.waitForTimeout(ms);
 const center = async (loc) => {
@@ -85,31 +79,11 @@ const PLAY = {
     await wait(p, 2200);
   },
   'number-ticker': async (p, s) => {
+    // No reset: it counts down to $0, and the loop would end on nothing.
     for (const re of [/240/, /1,975/, /240/]) {
       await tap(p, s.getByRole('button', { name: re }));
-      await wait(p, 1300);
+      await wait(p, 1500);
     }
-    await tap(p, s.getByRole('button', { name: /reset/i }));
-    await wait(p, 1400);
-  },
-  'copy-button': async (p, s) => {
-    await wait(p, 500);
-    await tap(p, s.getByRole('button').first());
-    await wait(p, 2800);
-    await tap(p, s.getByRole('button').first());
-    await wait(p, 2800);
-  },
-  'dither-field': async (p) => {
-    const pts = [
-      { x: 40, y: 300 },
-      { x: 200, y: 120 },
-      { x: 360, y: 260 },
-      { x: 440, y: 80 },
-      { x: 240, y: 200 },
-      { x: 40, y: 300 },
-    ].map(({ x, y }) => ({ x: x * Z, y: y * Z }));
-    for (let i = 1; i < pts.length; i++) await glide(p, pts[i - 1], pts[i], 1100);
-    await wait(p, 600);
   },
   'drag-reorder': async (p, s) => {
     const rows = s.locator('li');
@@ -167,14 +141,6 @@ const PLAY = {
     await glide(p, { x: 330 * Z, y: 200 * Z }, { x: 200 * Z, y: 290 * Z }, 1000);
     await wait(p, 900);
   },
-  'orbit-springs': async (p, s) => {
-    const sliders = s.locator('input[type="range"], [role="slider"]');
-    const d = await center(sliders.nth(1));
-    await drag(p, d, { x: d.x - 120 * Z, y: d.y }, 900);
-    await wait(p, 2000);
-    await drag(p, { x: d.x - 120 * Z, y: d.y }, d, 900);
-    await wait(p, 1800);
-  },
   'split-balancer': async (p, s) => {
     const sliders = s.locator('input[type="range"], [role="slider"]');
     const prod = await center(sliders.nth(1));
@@ -206,12 +172,36 @@ const PLAY = {
     await p.mouse.move(W / 2, 20 * Z);
     await wait(p, 3200);
   },
-  accordion: async (p, s) => {
-    for (const re of [/more than one video/i, /payment fails/i, /who gets paid/i]) {
-      await tap(p, s.getByText(re).first());
-      await wait(p, 1300);
+  // Vera's four: each steps through its states by its own buttons and ends
+  // on the one it started on.
+  'quote-rotator': async (p, s) => {
+    const next = s.locator('[data-step="1"]');
+    for (let i = 0; i < 4; i++) {
+      await wait(p, 2600);
+      await tap(p, next);
     }
-    await wait(p, 600);
+    await wait(p, 1400);
+  },
+  'cross-morph': async (p, s) => {
+    for (const id of ['brief', 'examine', 'signoff', 'map']) {
+      await wait(p, 1500);
+      await tap(p, s.locator(`[data-icon="${id}"]`));
+    }
+    await wait(p, 1500);
+  },
+  'dot-field': async (p, s) => {
+    for (const to of ['sorted', 'mixed']) {
+      await wait(p, 1200);
+      await tap(p, s.locator(`[data-layout="${to}"]`));
+      await wait(p, 2600);
+    }
+  },
+  'dot-number': async (p, s) => {
+    for (const i of [1, 2, 3, 0]) {
+      await wait(p, 1900);
+      await tap(p, s.locator(`[data-pick="${i}"]`));
+    }
+    await wait(p, 1900);
   },
 };
 
@@ -219,30 +209,28 @@ const only = process.argv.slice(2);
 const ids = Object.keys(PLAY).filter((id) => !only.length || only.includes(id));
 
 mkdirSync(OUT, { recursive: true });
-const serve = spawn('npx', ['astro', 'preview', '--port', String(PORT)], { cwd: ROOT, stdio: 'ignore' });
-for (let i = 0; i < 50; i++) {
+const up = await fetch(`http://localhost:${PORT}/`).then(() => true, () => false);
+const serve = up ? null : spawn('npx', ['astro', 'dev', '--port', String(PORT)], { cwd: ROOT, stdio: 'ignore' });
+for (let i = 0; i < 150; i++) {
   try {
-    await fetch(`http://localhost:${PORT}/`);
+    await fetch(`http://localhost:${PORT}/_lab/motion/piece/scramble`);
     break;
   } catch {
     await new Promise((r) => setTimeout(r, 200));
   }
 }
 
-const browser = await chromium.launch({ channel: 'chrome' }).catch(() => chromium.launch());
+const launch = () => chromium.launch({ channel: 'chrome' }).catch(() => chromium.launch());
 for (const id of ids) {
+  // A fresh browser each time: reusing one across recordings left a grey
+  // band along the bottom of some videos.
+  const browser = await launch();
   rmSync(TMP, { recursive: true, force: true });
   const ctx = await browser.newContext({ viewport: { width: W, height: H }, recordVideo: { dir: TMP, size: { width: W, height: H } } });
   const p = await ctx.newPage();
   const started = Date.now();
-  await p.goto(`http://localhost:${PORT}${await pageOf(id)}`, { waitUntil: 'networkidle' });
-  // The piece alone, filling the frame, without its caption and notes.
-  await p.addStyleTag({
-    content: `html{zoom:${Z}}body{overflow:hidden}.frame>header,.motion .head,[data-motion-more]{display:none!important}
-      [data-piece='${id}']{position:fixed!important;top:0;left:0;width:${W / Z}px;height:${H / Z}px;z-index:1000;display:grid!important;grid-template-rows:1fr!important}
-      [data-piece='${id}'] .caption,[data-piece='${id}'] .foot{display:none!important}
-      [data-piece='${id}'] .stage{aspect-ratio:auto!important;height:${H / Z}px}`,
-  });
+  await p.goto(`http://localhost:${PORT}/_lab/motion/piece/${id}`, { waitUntil: 'networkidle' });
+  await p.addStyleTag({ content: `html{zoom:${Z}}` });
   const s = p.locator(`[data-piece='${id}'] [data-stage]`);
   await wait(p, 1800); // its script loads and settles
   const lead = (Date.now() - started) / 1000;
@@ -253,12 +241,12 @@ for (const id of ids) {
   }
   const length = (Date.now() - started) / 1000 - lead;
   await ctx.close();
+  await browser.close();
   const raw = join(TMP, readdirSync(TMP).find((f) => f.endsWith('.webm')));
   const mp4 = join(OUT, `${id}.mp4`);
   execFileSync('ffmpeg', ['-v', 'error', '-y', '-ss', String(lead), '-i', raw, '-t', String(length), '-an', '-c:v', 'libx264', '-preset', 'slow', '-crf', '30', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', mp4]);
   execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', mp4, '-frames:v', '1', '-q:v', '4', join(OUT, `${id}.jpg`)]);
   console.log(`${id}: ${length.toFixed(1)}s`);
 }
-await browser.close();
-serve.kill();
+serve?.kill();
 rmSync(TMP, { recursive: true, force: true });

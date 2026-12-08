@@ -1,0 +1,26 @@
+---
+// M19, dot number (piece.ts): Vera's research figures in its 5x7 dot font.
+// Without JS it's the first figure, drawn. The dots are hidden from screen
+// readers, which read the figure and its label.
+import { CELL, dotsSvg, layout } from './font';
+
+const STATS = [
+  { value: '2×', label: 'more code in each change' },
+  { value: '-38%', label: 'review attention per line' },
+  { value: '22%', label: 'of changes written with AI' },
+  { value: '2.2×', label: 'longer wait when several roles sign off' },
+];
+const WIDTH = Math.max(...STATS.map((s) => layout(s.value).width));
+---
+<div class="dotnum" data-dotnum data-stats={JSON.stringify(STATS)}>
+  <p class="figure">
+    <svg viewBox={`0 0 ${WIDTH * CELL} ${7 * CELL}`} preserveAspectRatio="xMinYMid meet" aria-hidden="true" data-svg set:html={dotsSvg(STATS[0].value)} />
+    <span class="visually-hidden" data-value>{STATS[0].value}</span>
+  </p>
+  <p class="label" aria-live="polite" data-label>{STATS[0].label}</p>
+  <div class="picks" role="group" aria-label="Figures">
+    {STATS.map((s, i) => (
+      <button type="button" class="mono" aria-pressed={i === 0 ? 'true' : 'false'} data-pick={i}>{s.value}</button>
+    ))}
+  </div>
+</div>

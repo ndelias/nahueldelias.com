@@ -1,0 +1,12 @@
+---
+// Cross morph, back in the step card on Vera's home page, steps 01 to 04
+// beside it.
+import Vera from './Vera.astro';
+import shot from './vera/morph.jpg?url';
+const css = `
+& .piece { inset: 41px 108px -30px 72px; display: grid; place-items: start center; }
+& .morph { padding-top: 70px; gap: 26px; }
+& .icon { width: 300px; height: 300px; }
+`;
+---
+<Vera id="cross-morph" shot={shot} panel="41px 108px -30px 72px" radius={28} border css={css} />
