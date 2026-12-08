@@ -1,0 +1,370 @@
+---
+// Tape slider, rebuilt alone from vers1ons' audio player: one speed tape on
+// sky blue, nothing else. A ruler of ticks is pulled past a fixed point,
+// 12px a step. There's no separate playhead: the ticks are the reading.
+// Each grows and darkens as it nears the point and peaks there, so the
+// tallest tick is the value, and as the tape moves one tick swells into
+// the selection while the last one shrinks out of it.
+// Flick it and it glides on, rounding to a step. At either end a red wall
+// comes into view and the tape stops there, giving a little if pushed.
+// It catches on 100%: drag or glide near it and it holds there, and the
+// selected tick gives a small pulse as it does. Double-click resets.
+//
+// It demonstrates itself with a touch dot: a flick up to 132%, a push into
+// the wall at 150%, then a flick back that catches on 100%. Drag it, or
+// focus it and use the arrow keys, and the demo steps aside; it comes back
+// after a few idle seconds. Everything runs off performance.now and
+// requestAnimationFrame, so the recorder's virtual clock drives it frame by
+// frame and the 6.4s demo loops exactly.
+//
+// Reduced motion: no springs, glide or demo; the tape moves to its value at
+// once.
+---
+<div class="tape-piece" data-tape>
+  <p class="label">Speed</p>
+  <p class="value" data-value aria-hidden="true">100%</p>
+  <div class="tape" data-track role="slider" tabindex="0" aria-label="Speed" aria-valuemin="50" aria-valuemax="150" aria-valuenow="100" aria-valuetext="100%">
+    <canvas data-canvas></canvas>
+  </div>
+  <span class="touch" aria-hidden="true" data-touch></span>
+</div>
+
+<style>
+  @font-face {
+    font-family: 'Tape Mono';
+    font-weight: 400;
+    src: url('../../../assets/fonts/dm-mono-latin-400-normal.woff2') format('woff2');
+  }
+  .tape-piece {
+    --bg: #bfe0ff;
+    --ink: #0c1a3a;
+    position: absolute;
+    inset: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'Tape Mono', ui-monospace, monospace;
+  }
+  .label {
+    position: absolute;
+    top: 104px;
+    left: 0;
+    right: 0;
+    margin: 0;
+    font-size: 15px;
+    letter-spacing: 0.14em;
+    text-align: center;
+    text-transform: uppercase;
+    opacity: 0.6;
+  }
+  .value {
+    position: absolute;
+    top: 128px;
+    left: 0;
+    right: 0;
+    margin: 0;
+    font-size: 64px;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    text-align: center;
+  }
+  .tape {
+    position: absolute;
+    top: 236px;
+    left: 40px;
+    width: 560px;
+    height: 136px;
+    border-radius: 18px;
+    outline: none;
+    cursor: grab;
+    touch-action: pan-y;
+    user-select: none;
+  }
+  .tape:focus-visible {
+    box-shadow: 0 0 0 2px var(--ink);
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .touch {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 5;
+    width: 44px;
+    height: 44px;
+    margin: -22px 0 0 -22px;
+    border-radius: 50%;
+    background: rgb(12 26 58 / 0.2);
+    box-shadow:
+      inset 0 0 0 1.5px rgb(255 255 255 / 0.9),
+      0 4px 12px rgb(12 26 58 / 0.16);
+    opacity: 0;
+    pointer-events: none;
+  }
+</style>
+
+<script>
+  const MIN = 50;
+  const MAX = 150;
+  const DEF = 100;
+  const TICK = 12; // px a step
+  const CATCH = 1.4; // steps either side of 100% where it holds
+  const SNAP = 4; // a glide ending this near 100% lands on it
+  const GIVE = 0.3; // how far it follows a push past the wall
+  const LOOP = 6.4;
+  const IDLE = 3;
+  const WALL = '#e5372b';
+
+  const root = document.querySelector<HTMLElement>('[data-tape]')!;
+  const track = root.querySelector<HTMLElement>('[data-track]')!;
+  const canvas = root.querySelector<HTMLCanvasElement>('[data-canvas]')!;
+  const valueEl = root.querySelector<HTMLElement>('[data-value]')!;
+  const touch = root.querySelector<HTMLElement>('[data-touch]')!;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const ink = getComputedStyle(root).getPropertyValue('--ink').trim();
+
+  type Spring = { x: number; v: number; to: number; k: number; c: number };
+  const spring = (x: number, k: number, c: number): Spring => ({ x, v: 0, to: x, k, c });
+  const step = (s: Spring, dt: number) => {
+    if (reduce) {
+      s.x = s.to;
+      s.v = 0;
+      return;
+    }
+    const n = 4;
+    const h = dt / n;
+    for (let i = 0; i < n; i++) {
+      s.v += (-s.k * (s.x - s.to) - s.c * s.v) * h;
+      s.x += s.v * h;
+    }
+  };
+  const GLIDE: [number, number] = [70, 17]; // a flick carries on, easing
+  const SETTLE: [number, number] = [260, 30]; // back off the wall, a key, a reset
+  const pos = spring(DEF, ...SETTLE);
+  const pulse = spring(0, 420, 16);
+  const clamp = (v: number) => Math.max(MIN, Math.min(MAX, v));
+
+  // Dragging: the tape follows, gives at the walls, and holds on 100%.
+  let grab: { x: number; from: number; t: number; v: number; last: number } | null = null;
+  function follow(x: number, now: number) {
+    if (!grab) return;
+    let raw = grab.from - (x - grab.x) / TICK;
+    if (raw > MAX) raw = MAX + (raw - MAX) * GIVE;
+    if (raw < MIN) raw = MIN - (MIN - raw) * GIVE;
+    if (Math.abs(raw - DEF) < CATCH) raw = DEF;
+    const dt = Math.max(0.008, now - grab.t);
+    grab.v = grab.v * 0.5 + ((raw - grab.last) / dt) * 0.5;
+    grab.last = raw;
+    grab.t = now;
+    pos.x = pos.to = raw;
+    pos.v = 0;
+  }
+  function land(to: number, glide: boolean) {
+    let v = Math.round(clamp(to));
+    if (Math.abs(v - DEF) <= SNAP) v = DEF;
+    [pos.k, pos.c] = glide && pos.x >= MIN && pos.x <= MAX ? GLIDE : SETTLE;
+    pos.to = v;
+    announce(v);
+  }
+  function release() {
+    if (!grab) return;
+    const g = grab;
+    grab = null;
+    // Still for a moment before letting go: no glide.
+    const v = performance.now() / 1000 - g.t > 0.08 ? 0 : g.v;
+    land(pos.x + v * 0.32, Math.abs(v) > 4);
+  }
+  function announce(v: number) {
+    track.setAttribute('aria-valuenow', String(v));
+    track.setAttribute('aria-valuetext', `${v}%`);
+  }
+
+  track.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    stopDemo();
+    track.setPointerCapture(e.pointerId);
+    grab = { x: e.clientX, from: pos.x, t: e.timeStamp / 1000, v: 0, last: pos.x };
+  });
+  track.addEventListener('pointermove', (e) => follow(e.clientX, e.timeStamp / 1000));
+  track.addEventListener('pointerup', release);
+  track.addEventListener('pointercancel', release);
+  track.addEventListener('dblclick', () => {
+    stopDemo();
+    land(DEF, false);
+  });
+  track.addEventListener('keydown', (e) => {
+    const k: Record<string, number> = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 5, PageDown: -5 };
+    let to: number | null = null;
+    if (e.key in k) to = Math.round(pos.to) + k[e.key];
+    else if (e.key === 'Home') to = MIN;
+    else if (e.key === 'End') to = MAX;
+    if (to === null) return;
+    e.preventDefault();
+    stopDemo();
+    [pos.k, pos.c] = SETTLE;
+    pos.to = clamp(to);
+    announce(pos.to);
+  });
+
+  // The demo: keyframes for the dot, and where each flick lands.
+  type Key = [t: number, x: number, y: number, on: number];
+  const Y = 304;
+  const DOT: Key[] = [
+    [0.3, 470, 380, 0],
+    [0.55, 450, Y, 1],
+    [0.7, 450, Y, 1],
+    [1.2, 200, Y, 1],
+    [1.55, 240, 380, 0],
+    [1.75, 470, 380, 0],
+    [1.95, 450, Y, 1],
+    [2.1, 450, Y, 1],
+    [2.7, 170, Y, 1],
+    [3.0, 170, Y, 1],
+    [3.3, 150, 380, 0],
+    [3.5, 170, 380, 0],
+    [3.7, 180, Y, 1],
+    [3.85, 180, Y, 1],
+    [4.25, 470, Y, 1],
+    [4.6, 500, 380, 0],
+  ];
+  // Pressed from, released at, and where the tape lands.
+  const DRAGS: [number, number, number][] = [
+    [0.7, 1.2, 132],
+    [2.1, 3.0, 150],
+    [3.85, 4.25, 100],
+  ];
+  let demo = !reduce;
+  let demoClock = 0;
+  let idle = 0;
+  let dragging = -1;
+  const press = spring(1, 600, 30);
+  function stopDemo() {
+    if (!demo) return;
+    demo = false;
+    idle = 0;
+    grab = null;
+    dragging = -1;
+    touch.style.opacity = '0';
+  }
+  const ease = (p: number) => p * p * (3 - 2 * p);
+  function dotAt(t: number) {
+    if (t <= DOT[0][0]) return { x: DOT[0][1], y: DOT[0][2], on: 0 };
+    for (let i = 1; i < DOT.length; i++) {
+      const [t1, x1, y1, o1] = DOT[i];
+      const [t0, x0, y0, o0] = DOT[i - 1];
+      if (t > t1) continue;
+      const p = ease((t - t0) / (t1 - t0));
+      return { x: x0 + (x1 - x0) * p, y: y0 + (y1 - y0) * p, on: o0 + (o1 - o0) * p };
+    }
+    return { x: DOT.at(-1)![1], y: DOT.at(-1)![2], on: 0 };
+  }
+
+  let shown = DEF;
+  let caught = true;
+  function frame(dt: number) {
+    if (demo) {
+      demoClock += dt;
+      if (demoClock >= LOOP) demoClock -= LOOP;
+      const d = dotAt(demoClock);
+      const now = DRAGS.findIndex(([a, b]) => demoClock >= a && demoClock < b);
+      if (now !== dragging) {
+        if (dragging >= 0) {
+          grab = null;
+          land(DRAGS[dragging][2], true);
+        }
+        if (now >= 0) grab = { x: d.x, from: pos.x, t: demoClock, v: 0, last: pos.x };
+        dragging = now;
+      }
+      if (grab) follow(d.x, demoClock);
+      press.to = now >= 0 ? 0.82 : 1;
+      touch.style.opacity = Math.max(0, Math.min(1, d.on)).toFixed(3);
+      touch.style.transform = `translate(${d.x.toFixed(2)}px, ${d.y.toFixed(2)}px) scale(${press.x.toFixed(3)})`;
+    } else if (!reduce) {
+      idle = grab ? 0 : idle + dt;
+      if (idle > IDLE && pos.to === DEF && Math.abs(pos.x - DEF) < 0.01) {
+        demo = true;
+        demoClock = 0;
+      }
+    }
+
+    if (!grab) step(pos, dt);
+    step(press, dt);
+    step(pulse, dt);
+
+    // Catching on 100%: a small pulse of the selected tick.
+    const on = Math.abs(pos.x - DEF) < 0.06;
+    if (on && !caught && !reduce) pulse.v += 9;
+    caught = on;
+
+    const v = Math.round(clamp(pos.x));
+    if (v !== shown) {
+      shown = v;
+      valueEl.textContent = `${v}%`;
+    }
+    draw();
+  }
+
+  // The tape.
+  const ctx = canvas.getContext('2d')!;
+  const W = 560;
+  const H = 136;
+  const dpr = Math.max(1, window.devicePixelRatio || 1);
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  ctx.scale(dpr, dpr);
+  const MID = 60; // the ticks' centre line
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    const cx = W / 2;
+    const reach = W / 2 - 8;
+    const first = Math.max(MIN, Math.ceil(pos.x - reach / TICK));
+    const last = Math.min(MAX, Math.floor(pos.x + reach / TICK));
+    ctx.textAlign = 'center';
+    ctx.font = "13px 'Tape Mono'";
+    for (let n = first; n <= last; n++) {
+      const x = cx + (n - pos.x) * TICK;
+      const d = Math.min(1, Math.abs(x - cx) / reach);
+      const near = (1 - d) * (1 - d);
+      const major = n % 10 === 0;
+      // The swell at the point: the tick there is the selection.
+      const peak = Math.exp(-(((x - cx) / 10) ** 2));
+      const h = (major ? 16 : 10) + 24 * near + 44 * peak * (1 + 0.22 * pulse.x);
+      const w = 3 + 1.5 * peak;
+      ctx.globalAlpha = Math.min(1, 0.12 + 0.6 * near + 0.4 * peak);
+      ctx.fillStyle = ink;
+      ctx.beginPath();
+      ctx.roundRect(x - w / 2, MID - h / 2, w, h, w / 2);
+      ctx.fill();
+      if (major) {
+        ctx.globalAlpha = 0.15 + 0.55 * near;
+        ctx.fillText(String(n), x, MID + 52);
+      }
+    }
+    // The walls at either end.
+    for (const end of [MIN, MAX]) {
+      const x = cx + (end - pos.x) * TICK + (end === MIN ? -TICK / 2 : TICK / 2);
+      if (Math.abs(x - cx) > reach) continue;
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = WALL;
+      ctx.beginPath();
+      ctx.roundRect(x - 2, MID - 40, 4, 80, 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  let then = performance.now();
+  function tick(now: number) {
+    const dt = Math.min(0.05, (now - then) / 1000);
+    then = now;
+    frame(dt);
+    requestAnimationFrame(tick);
+  }
+  document.fonts.load("13px 'Tape Mono'").then(() => {
+    frame(0);
+    then = performance.now();
+    requestAnimationFrame(tick);
+  });
+</script>

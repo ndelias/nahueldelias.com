@@ -62,7 +62,7 @@ const title = `${tab && tab !== data.tabs?.[0] ? `${tab.label} — ` : ''}${data
     title's (sans 500). Mono loads on use. */}
 <Base title={title} description={data.tagline} noindex={data.fixture} preload={['sans-400', 'sans-500']}>
   <DeferredStyles slot="head" />
-  <Frame>
+  <Frame deferred>
     <a slot="top-center" class="back" href="/work">(<Icon name="arrow-left" /> Index)</a>
     <main class="case container part-page study">
       {data.fixture && <p class="fixture mono muted">Fixture · a test entry for the templates, not real work</p>}

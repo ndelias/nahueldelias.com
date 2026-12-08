@@ -1,0 +1,175 @@
+---
+// Swipe to delete, as a phone's own list: the system font, a large title,
+// a search field and an inset grouped list, in a phone running off the
+// bottom of the frame.
+---
+<div class="nb" aria-hidden="true">
+  <div class="phone">
+    <div class="bar">
+      <b>9:41</b>
+      <span class="icons"><i class="sig"><i></i><i></i><i></i><i></i></i><i class="bat"></i></span>
+    </div>
+    <div class="nav"><span>Notes</span><span>Edit</span></div>
+    <h2>Drafts</h2>
+    <div class="search">
+      <svg viewBox="0 0 16 16" width="14" height="14"><circle cx="7" cy="7" r="4.6" /><path d="M10.4 10.4L14 14" /></svg>
+      Search
+    </div>
+  </div>
+</div>
+
+<style is:global>
+  html body .shot[data-shot='swipe-delete'] {
+    --sys: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', system-ui, sans-serif;
+    --blue: #007aff;
+    font-family: var(--sys);
+  }
+  html body .shot[data-shot='swipe-delete'] .phone {
+    position: absolute;
+    top: 28px;
+    left: 150px;
+    right: 150px;
+    bottom: -80px;
+    padding: 14px 18px;
+    border: 11px solid #0c0c0d;
+    border-radius: 54px;
+    background: #f2f2f7;
+    color: #000;
+    box-shadow: 0 0 0 2px #3a3a3c, 0 40px 80px -30px rgb(0 0 0 / 0.5);
+  }
+  html body .shot[data-shot='swipe-delete'] .bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 14px;
+    font-size: 15px;
+  }
+  html body .shot[data-shot='swipe-delete'] .bar b {
+    font-weight: 600;
+  }
+  html body .shot[data-shot='swipe-delete'] .icons {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  html body .shot[data-shot='swipe-delete'] .sig {
+    display: flex;
+    align-items: end;
+    gap: 1.5px;
+    height: 11px;
+  }
+  html body .shot[data-shot='swipe-delete'] .sig i {
+    width: 3px;
+    border-radius: 1px;
+    background: #000;
+  }
+  html body .shot[data-shot='swipe-delete'] .sig i:nth-child(1) { height: 4px; }
+  html body .shot[data-shot='swipe-delete'] .sig i:nth-child(2) { height: 6px; }
+  html body .shot[data-shot='swipe-delete'] .sig i:nth-child(3) { height: 8.5px; }
+  html body .shot[data-shot='swipe-delete'] .sig i:nth-child(4) { height: 11px; }
+  html body .shot[data-shot='swipe-delete'] .bat {
+    width: 24px;
+    height: 11.5px;
+    border-radius: 3.5px;
+    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.4), inset 0 0 0 2.5px #f2f2f7;
+    background: #000;
+  }
+  html body .shot[data-shot='swipe-delete'] .nav {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 16px;
+    color: var(--blue);
+    font-size: 17px;
+  }
+  html body .shot[data-shot='swipe-delete'] .nav span:first-child::before {
+    content: '';
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    margin-right: 6px;
+    border-left: 2.5px solid currentColor;
+    border-bottom: 2.5px solid currentColor;
+    transform: translateY(-1px) rotate(45deg);
+  }
+  html body .shot[data-shot='swipe-delete'] .phone h2 {
+    margin: 8px 0 10px;
+    font-size: 32px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+  }
+  html body .shot[data-shot='swipe-delete'] .search {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 9px;
+    border-radius: 10px;
+    background: rgb(118 118 128 / 0.12);
+    color: rgb(60 60 67 / 0.6);
+    font-size: 16px;
+  }
+  html body .shot[data-shot='swipe-delete'] .search svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+  }
+
+  html body .shot[data-shot='swipe-delete'] .piece {
+    inset: 246px 179px 0;
+    font-family: var(--sys);
+  }
+  html body .shot[data-shot='swipe-delete'] .stage {
+    place-items: start stretch;
+  }
+  html body .shot[data-shot='swipe-delete'] [data-stage] .drafts {
+    width: 100%;
+  }
+  html body .shot[data-shot='swipe-delete'] [data-stage] .list {
+    border-radius: 10px;
+    background: #fff;
+    box-shadow: none;
+  }
+  html body .shot[data-shot='swipe-delete'] [data-stage] .front {
+    flex-direction: column;
+    gap: 1px;
+    padding: 10px 16px 11px;
+    background: #fff;
+    color: #000;
+    font-size: 16px;
+  }
+  html body .shot[data-shot='swipe-delete'] [data-stage] .item + .item .clip {
+    border-top: 0;
+  }
+  /* Separators inset from the leading edge, the system way. */
+  html body .shot[data-shot='swipe-delete'] [data-stage] .item + .item .front {
+    background: linear-gradient(rgb(60 60 67 / 0.29), rgb(60 60 67 / 0.29)) 16px 0 / 100% 0.5px no-repeat, #fff;
+  }
+  html body .shot[data-shot='swipe-delete'] [data-stage] .when {
+    color: rgb(60 60 67 / 0.6);
+    font-family: var(--sys);
+    font-size: 13.5px;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  html body .shot[data-shot='swipe-delete'] [data-stage] .behind {
+    background: #ff3b30;
+    color: #fff;
+    font-size: 15px;
+  }
+  html body .shot[data-shot='swipe-delete'] [data-stage] .undo {
+    padding: 10px 10px 10px 16px;
+    border-radius: 14px;
+    background: rgb(30 30 32 / 0.92);
+    color: #fff;
+    font-family: var(--sys);
+    font-size: 14px;
+  }
+  html body .shot[data-shot='swipe-delete'] [data-stage] .undo button {
+    background: none;
+    color: #0a84ff;
+    font-family: var(--sys);
+    font-size: 15px;
+    font-weight: 600;
+  }
+</style>

@@ -1,0 +1,269 @@
+---
+// Foam in a tray. Each bubble is a weighted point, and a pixel belongs to
+// the bubble it's "closest" to once distance is divided by the bubble's
+// weight. That's a multiplicatively weighted Voronoi diagram: the wall
+// between two bubbles is an arc of a circle, as soap film is, and the
+// lighter bubble bulges into the heavier one. Films are drawn where a pixel
+// is near the wall to its second-closest bubble; a soft minimum over all
+// the walls (and the tray) rounds every junction into a white Plateau
+// border.
+//
+// Five large bubbles drift and swell all the time. Twice a loop a burst
+// floods in from a corner: seven bubbles are born white, as a spill of film,
+// clear as they grow, then pop one by one, some collapsing back to white
+// before they go. Everything is a function of time over a 6s period, so
+// the loop is seamless.
+//
+// No text.
+//
+// Click: hold the frame; click again to run. Reduced motion: one held
+// frame, and a click steps to the next.
+---
+<div class="foam" data-foam>
+  <canvas aria-label="White soap film between bubbles in a rounded tray" role="img" data-canvas></canvas>
+</div>
+
+<style>
+  .foam {
+    position: absolute;
+    inset: 0;
+    background: #000;
+    cursor: crosshair;
+  }
+  canvas {
+    position: absolute;
+    inset: 0;
+    width: 640px;
+    height: 480px;
+  }
+</style>
+
+<script>
+  const W = 640;
+  const H = 480;
+  const HALF = [168, 212]; // the tray, half width and height, px
+  const CORNER = 30;
+  const LOOP = 6; // s
+  const MAX = 24;
+  const STILLS = [0.6, 1.9, 2.9, 4.6, 5.4];
+
+  const root = document.querySelector<HTMLElement>('[data-foam]')!;
+  const canvas = root.querySelector<HTMLCanvasElement>('[data-canvas]')!;
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  canvas.width = Math.round(W * dpr);
+  canvas.height = Math.round(H * dpr);
+  const gl = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true })!;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Seeded random, so every load is the same foam.
+  let s = 7;
+  const rand = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
+
+  const TAU = Math.PI * 2;
+  const W0 = TAU / LOOP;
+
+  // The large bubbles: a home in the tray (-1..1), an orbit around it, and
+  // a weight that breathes.
+  const BIG = [
+    { c: [-0.45, -0.5], a: [0.3, 0.22], ph: 0.0, wph: 0.4 },
+    { c: [0.45, -0.4], a: [0.28, 0.3], ph: 1.9, wph: 2.6 },
+    { c: [-0.4, 0.4], a: [0.32, 0.26], ph: 3.7, wph: 4.4 },
+    { c: [0.42, 0.52], a: [0.26, 0.24], ph: 5.1, wph: 1.2 },
+    { c: [0.0, 0.0], a: [0.4, 0.45], ph: 2.4, wph: 5.6 },
+  ];
+
+  // Two bursts a loop, each from a corner.
+  type Bubble = { born: number; dir: [number, number]; reach: number; size: number; dies: number; collapse: boolean };
+  const BURSTS = [
+    { at: 1.1, from: [0.9, -0.92] as [number, number] },
+    { at: 4.1, from: [-0.88, 0.9] as [number, number] },
+  ].map((b) => {
+    const into = Math.atan2(-b.from[1], -b.from[0]);
+    const bubbles: Bubble[] = [];
+    for (let k = 0; k < 7; k++) {
+      const ang = into + (rand() - 0.5) * 1.9;
+      bubbles.push({
+        born: 0.035 * k,
+        dir: [Math.cos(ang), Math.sin(ang)],
+        reach: 0.3 + rand() * 1.1,
+        size: 0.8 + rand() * 0.25,
+        dies: 0.85 + 0.12 * k + rand() * 0.25,
+        collapse: rand() < 0.45,
+      });
+    }
+    return { ...b, bubbles };
+  });
+
+  const smooth = (a: number, b: number, x: number) => {
+    const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
+  const easeOut = (t: number) => 1 - (1 - Math.min(1, Math.max(0, t))) ** 3;
+
+  const seeds = new Float32Array(MAX * 4);
+
+  function step(t: number) {
+    t = ((t % LOOP) + LOOP) % LOOP;
+    let n = 0;
+    const put = (x: number, y: number, w: number, white: number) => {
+      seeds.set([x * HALF[0], y * HALF[1], w, white], n * 4);
+      n++;
+    };
+    for (const b of BIG) {
+      const x = b.c[0] + b.a[0] * Math.cos(W0 * t + b.ph);
+      const y = b.c[1] + b.a[1] * Math.sin(2 * W0 * t + b.ph * 1.3);
+      put(x, y, 1 + 0.16 * Math.sin(W0 * t + b.wph), 0);
+    }
+    for (const burst of BURSTS) {
+      const r = (((t - burst.at) % LOOP) + LOOP) % LOOP;
+      for (const b of burst.bubbles) {
+        const age = r - b.born;
+        if (age <= 0 || age > b.dies + 0.4) continue;
+        const go = easeOut(age / 0.7);
+        const x = burst.from[0] + b.dir[0] * b.reach * go;
+        const y = burst.from[1] + b.dir[1] * b.reach * go;
+        const grow = easeOut(age / 0.3);
+        const shrink = 1 - smooth(b.dies, b.dies + 0.35, age);
+        const w = b.size * grow * shrink;
+        if (w < 0.02) continue;
+        // Born as a spill of white film; some collapse back to white.
+        let white = 1 - smooth(0.02, 0.32, age);
+        if (b.collapse) white = Math.max(white, smooth(b.dies - 0.12, b.dies + 0.18, age));
+        put(Math.max(-0.97, Math.min(0.97, x)), Math.max(-0.97, Math.min(0.97, y)), w, white);
+      }
+    }
+    return n;
+  }
+
+  const VERT = `#version 300 es
+  in vec2 at;
+  void main() { gl_Position = vec4(at, 0.0, 1.0); }`;
+
+  const FRAG = `#version 300 es
+  precision highp float;
+  uniform vec4 seeds[${MAX}];
+  uniform int count;
+  uniform vec2 size;
+  uniform float dpr;
+  uniform vec2 tray;
+  uniform float corner;
+  out vec4 color;
+
+  float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float noise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+  }
+  // Signed distance to the tray's rounded wall: positive inside.
+  float wall(vec2 p) {
+    vec2 q = abs(p) - tray + corner;
+    return -(length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - corner);
+  }
+
+  void main() {
+    vec2 p = vec2(gl_FragCoord.x, size.y * dpr - gl_FragCoord.y) / dpr - size * 0.5;
+    float inside = wall(p);
+
+    // The closest bubble, by weighted distance.
+    float e1 = 1e9;
+    int near = 0;
+    for (int i = 0; i < ${MAX}; i++) {
+      if (i >= count) break;
+      float e = length(p - seeds[i].xy) / seeds[i].z;
+      if (e < e1) { e1 = e; near = i; }
+    }
+    vec2 un = normalize(p - seeds[near].xy + 1e-4) / seeds[near].z;
+
+    // Soft minimum of the distances to every wall around it, and the tray.
+    const float K = 6.0;
+    float acc = exp(-inside / K);
+    for (int i = 0; i < ${MAX}; i++) {
+      if (i >= count) break;
+      if (i == near) continue;
+      vec2 d = p - seeds[i].xy;
+      float e = length(d) / seeds[i].z;
+      vec2 g = normalize(d + 1e-4) / seeds[i].z - un;
+      float b = (e - e1) / max(length(g), 0.05);
+      acc += exp(-b / K);
+    }
+    float film = -K * log(acc);
+
+    // Grain on the film's edge, as if it were draining.
+    float grain = (noise(p * 0.45) - 0.5) * 1.1 + (hash(floor(p * 2.0)) - 0.5) * 0.5;
+    float white = 1.0 - smoothstep(0.5, 1.5, film + grain);
+
+    // Bubbles being born, or collapsing, are full of film.
+    float spill = seeds[near].w;
+    float n = noise(p * 0.045) * 0.75 + noise(p * 0.35) * 0.25;
+    white = max(white, smoothstep(n - 0.06, n + 0.06, spill));
+
+    // Outside the tray only the wall itself shows.
+    white *= smoothstep(-1.6, -0.4, inside);
+
+    // A little bloom around the film, and around the tray.
+    float glow = 0.2 * exp(-max(film, 0.0) / 16.0) * step(0.0, inside)
+      + 0.16 * exp(-abs(inside) / 22.0);
+    float v = max(white, glow);
+    color = vec4(vec3(v), 1.0);
+  }`;
+
+  function shader(type: number, src: string) {
+    const sh = gl.createShader(type)!;
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh) ?? 'shader');
+    return sh;
+  }
+  const prog = gl.createProgram()!;
+  gl.attachShader(prog, shader(gl.VERTEX_SHADER, VERT));
+  gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, FRAG));
+  gl.linkProgram(prog);
+  gl.useProgram(prog);
+
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const at = gl.getAttribLocation(prog, 'at');
+  gl.enableVertexAttribArray(at);
+  gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
+
+  const u = (name: string) => gl.getUniformLocation(prog, name);
+  gl.uniform2f(u('size'), W, H);
+  gl.uniform1f(u('dpr'), dpr);
+  gl.uniform2f(u('tray'), HALF[0], HALF[1]);
+  gl.uniform1f(u('corner'), CORNER);
+  gl.viewport(0, 0, canvas.width, canvas.height);
+
+  function draw(t: number) {
+    const n = step(t);
+    gl.uniform4fv(u('seeds'), seeds);
+    gl.uniform1i(u('count'), n);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  let held = reduce;
+  let clock = reduce ? STILLS[0] : 0;
+  let still = 0;
+  let last = performance.now();
+
+  function tick(now: number) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    if (!held) clock += dt;
+    draw(clock);
+    requestAnimationFrame(tick);
+  }
+
+  root.addEventListener('click', () => {
+    if (reduce) {
+      still = (still + 1) % STILLS.length;
+      clock = STILLS[still];
+      draw(clock);
+      return;
+    }
+    held = !held;
+  });
+
+  draw(clock);
+  if (!reduce) requestAnimationFrame(tick);
+</script>

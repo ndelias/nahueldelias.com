@@ -1,0 +1,7 @@
+---
+date: 2026-12-07
+---
+
+Every page but the homepage and the work index now ends on a footer: "Let's build something." with a button that writes to me, then where else to find me and the site's pages.
+
+Making room for it changed a rule. Pages had to fit in TCP's first round trip, 14KB compressed, so they'd load in one trip. I measured where the slowdown really starts (about 14.4KB, then +150ms on mobile 4G) and found Vercel sends pages with a lighter compression than the check assumed, so the longest pages already took two trips. A second trip is fine. The size is now reported on every build instead of blocking it, and the gate that holds the line is the one people feel: the main content shows within 1.5 seconds on a throttled phone.

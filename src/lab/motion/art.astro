@@ -1,0 +1,47 @@
+---
+// /_lab/motion/art/<id>: an art piece for the globe, on its own 640x480
+// page, the same size as the UI pieces. Each one (art/<id>.astro) brings its
+// own palette, type and script: they're studies, not product UI, so they
+// share nothing with the site's tokens. Dev only (src/lab/integration.mjs).
+import type { GetStaticPaths } from 'astro';
+
+// getStaticPaths runs on its own, before the rest of this script, so it
+// globs the pieces itself.
+export const getStaticPaths = (() =>
+  Object.keys(import.meta.glob('./art/*.astro')).map((path) => ({ params: { id: path.slice(6, -6) } }))) satisfies GetStaticPaths;
+
+const pieces = import.meta.glob<{ default: (props: object) => unknown }>('./art/*.astro', { eager: true });
+
+const { id } = Astro.params;
+const Piece = pieces[`./art/${id}.astro`].default;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=640" />
+    <meta name="robots" content="noindex" />
+    <title>{id} · Motion lab</title>
+  </head>
+  <body>
+    <main class="art" data-art={id}><Piece /></main>
+  </body>
+</html>
+
+<style is:global>
+  html,
+  body {
+    margin: 0;
+    overflow: hidden;
+  }
+  astro-dev-toolbar {
+    display: none !important;
+  }
+  .art {
+    position: fixed;
+    inset: 0;
+    width: 640px;
+    height: 480px;
+    overflow: hidden;
+  }
+</style>

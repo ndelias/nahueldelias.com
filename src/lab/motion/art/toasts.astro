@@ -1,0 +1,439 @@
+---
+// Toast stack, rebuilt alone: notices on pink, nothing else. Each new one
+// rises in from below at the front, and the older ones tuck behind it, a
+// little higher and smaller, three deep. Point at the stack and it spreads,
+// one above the other, its timers held. Swipe one right and it flies off;
+// the rest close up. Left alone, a notice leaves after 4s, sinking as it
+// fades. Every notice rides springs (its rise, size, slide and fade).
+//
+// It demonstrates itself with a touch dot: three notices arrive, the dot
+// spreads the stack and swipes the middle one away, and the last two time
+// out. Click the pink (or Space/Enter) to raise a notice, point at the stack
+// to spread it, drag one right to send it away (or focus it and press
+// Delete); the demo steps aside and comes back once the stack has emptied
+// and a few idle seconds have passed. Everything runs off performance.now
+// and requestAnimationFrame, so the recorder's virtual clock drives it frame
+// by frame and the 6.6s demo loops exactly.
+//
+// Reduced motion: no springs and no demo; notices appear and leave at once.
+---
+<div class="toasts-piece" data-toasts>
+  <button type="button" class="hit" data-hit aria-label="Raise a notice"></button>
+  <ol class="stack" data-stack aria-live="polite" aria-label="Notices"></ol>
+  <span class="touch" aria-hidden="true" data-touch></span>
+</div>
+
+<style>
+  @font-face {
+    font-family: 'Toast Sans';
+    font-weight: 500;
+    src: url('../../../assets/fonts/instrument-sans-latin-500-normal.woff2') format('woff2');
+  }
+  @font-face {
+    font-family: 'Toast Sans';
+    font-weight: 400;
+    src: url('../../../assets/fonts/instrument-sans-latin-400-normal.woff2') format('woff2');
+  }
+  .toasts-piece {
+    --bg: #f4a7c3;
+    --card: #ffffff;
+    --ink: #18171b;
+    --muted: #75717c;
+    position: absolute;
+    inset: 0;
+    background: var(--bg);
+    font-family: 'Toast Sans', system-ui, sans-serif;
+    color: var(--ink);
+    overflow: hidden;
+  }
+  .hit {
+    position: absolute;
+    inset: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .hit:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: -10px;
+    border-radius: 18px;
+  }
+  .stack {
+    position: absolute;
+    top: 318px;
+    left: 50%;
+    width: 452px;
+    height: 80px;
+    margin: 0 0 0 -226px;
+    padding: 0;
+    list-style: none;
+  }
+  /* The stack's reach when it's spread, so pointing anywhere over it holds it. */
+  .stack::before {
+    content: '';
+    position: absolute;
+    inset: -196px -8px -8px;
+  }
+  :global(.toasts-piece .toast) {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 0 22px 0 18px;
+    border-radius: 22px;
+    background: var(--card);
+    box-shadow:
+      0 1px 2px rgb(90 10 40 / 0.08),
+      0 14px 30px -12px rgb(90 10 40 / 0.38);
+    transform-origin: 50% 0;
+    touch-action: pan-y;
+    cursor: grab;
+    user-select: none;
+    will-change: transform, opacity;
+  }
+  :global(.toasts-piece .toast:focus-visible) {
+    outline: 2px solid var(--ink);
+    outline-offset: 3px;
+  }
+  :global(.toasts-piece .icon) {
+    display: grid;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    place-items: center;
+  }
+  :global(.toasts-piece .icon svg) {
+    width: 19px;
+    height: 19px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  :global(.toasts-piece .text) {
+    display: grid;
+    flex: 1;
+    gap: 3px;
+    min-width: 0;
+  }
+  :global(.toasts-piece .title) {
+    font-size: 20px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+  }
+  :global(.toasts-piece .sub),
+  :global(.toasts-piece .when) {
+    font-size: 16px;
+    color: var(--muted);
+  }
+  .touch {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 200;
+    width: 44px;
+    height: 44px;
+    margin: -22px 0 0 -22px;
+    border-radius: 50%;
+    background: rgb(20 20 24 / 0.22);
+    box-shadow:
+      inset 0 0 0 1.5px rgb(255 255 255 / 0.9),
+      0 4px 12px rgb(60 0 25 / 0.18);
+    opacity: 0;
+    pointer-events: none;
+  }
+</style>
+
+<script>
+  const LOOP = 6.6;
+  const IDLE = 3;
+  const LIFE = 4; // seconds a notice stays when it isn't held
+  const TUCK = 12; // px each older notice sits above the one in front
+  const SHRINK = 0.05;
+  const DEPTH = 3;
+  const PITCH = 92; // px between notices when spread
+  const OUT = 520; // px a swiped notice flies to
+
+  const ICONS = {
+    check: '<path d="M3.5 8.5l3 3 6-7"/>',
+    send: '<path d="M4.5 11.5l7-7M5.5 4.5h6v6"/>',
+    sign: '<path d="M2.5 11c2-.5 2.6-6.5 4.4-6.5 1.6 0 .2 5.2 1.9 5.2 1.1 0 1.4-2 2.4-2 .7 0 .9 1.1 2.3 1.3M2.5 13.5h11"/>',
+  };
+  const MESSAGES = [
+    { title: 'Draft saved', sub: 'Night Swim split sheet', icon: 'check', tint: '#e3f5e9', ink: '#1d8a4c' },
+    { title: 'License sent', sub: 'To Velvet Hour Films', icon: 'send', tint: '#e6edff', ink: '#2f58e0' },
+    { title: 'Split sheet signed', sub: 'By all three writers', icon: 'sign', tint: '#ffefdc', ink: '#c96a0b' },
+  ] as const;
+
+  const root = document.querySelector<HTMLElement>('[data-toasts]')!;
+  const stack = root.querySelector<HTMLElement>('[data-stack]')!;
+  const hit = root.querySelector<HTMLButtonElement>('[data-hit]')!;
+  const touch = root.querySelector<HTMLElement>('[data-touch]')!;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  type Spring = { x: number; v: number; to: number; k: number; c: number };
+  const spring = (x: number, k = 260, c = 26): Spring => ({ x, v: 0, to: x, k, c });
+  const step = (s: Spring, dt: number) => {
+    if (reduce) {
+      s.x = s.to;
+      s.v = 0;
+      return;
+    }
+    const n = 4;
+    const h = dt / n;
+    for (let i = 0; i < n; i++) {
+      s.v += (-s.k * (s.x - s.to) - s.c * s.v) * h;
+      s.x += s.v * h;
+    }
+  };
+
+  type Toast = {
+    el: HTMLLIElement;
+    y: Spring;
+    s: Spring;
+    x: Spring;
+    o: Spring;
+    life: number;
+    leaving: '' | 'swipe' | 'time';
+    grab: { from: number; dx: number; t: number; v: number } | null;
+  };
+  let toasts: Toast[] = [];
+  let made = 0;
+
+  function raise(n = made) {
+    const m = MESSAGES[n % MESSAGES.length];
+    made = n + 1;
+    const el = document.createElement('li');
+    el.className = 'toast';
+    el.tabIndex = 0;
+    el.innerHTML =
+      `<span class="icon" style="background:${m.tint};color:${m.ink}"><svg viewBox="0 0 16 16" aria-hidden="true">${ICONS[m.icon]}</svg></span>` +
+      `<span class="text"><span class="title">${m.title}</span><span class="sub">${m.sub}</span></span>` +
+      `<span class="when">now</span>`;
+    stack.append(el);
+    const t: Toast = { el, y: spring(64), s: spring(0.92), x: spring(0), o: spring(0, 320, 34), life: LIFE, leaving: '', grab: null };
+    toasts.push(t);
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || t.leaving) return;
+      stopDemo();
+      el.setPointerCapture(e.pointerId);
+      t.grab = { from: e.clientX - t.x.x, dx: t.x.x, t: performance.now(), v: 0 };
+    });
+    el.addEventListener('pointermove', (e) => {
+      if (!t.grab) return;
+      const now = performance.now();
+      const raw = e.clientX - t.grab.from;
+      // Leftward it gives a little, then stops.
+      const dx = raw < 0 ? raw / 4 : raw;
+      t.grab.v = (dx - t.grab.dx) / Math.max(0.008, (now - t.grab.t) / 1000);
+      t.grab.dx = dx;
+      t.grab.t = now;
+      t.x.x = t.x.to = dx;
+    });
+    const drop = () => {
+      if (!t.grab) return;
+      const { dx, v } = t.grab;
+      t.grab = null;
+      if (dx > 130 || v > 700) leave(t, 'swipe', v);
+      else t.x.to = 0;
+    };
+    el.addEventListener('pointerup', drop);
+    el.addEventListener('pointercancel', drop);
+    el.addEventListener('keydown', (e) => {
+      if (e.key !== 'Delete' && e.key !== 'Backspace') return;
+      stopDemo();
+      leave(t, 'swipe');
+    });
+    return t;
+  }
+
+  function leave(t: Toast, how: 'swipe' | 'time', v = 0) {
+    if (t.leaving) return;
+    t.leaving = how;
+    t.el.removeAttribute('tabindex');
+    if (how === 'swipe') {
+      t.x.to = OUT;
+      t.x.v = Math.max(t.x.v, v, 900);
+      t.o.to = 0;
+      t.o.k = 90;
+      t.o.c = 19;
+    } else {
+      t.y.to += 26;
+      t.s.to = 0.94;
+      t.o.to = 0;
+    }
+  }
+
+  // Where each notice should be.
+  let spread = false;
+  function layout() {
+    const here = toasts.filter((t) => !t.leaving);
+    here.forEach((t, j) => {
+      const i = here.length - 1 - j; // 0 is the front
+      t.el.style.zIndex = String(100 - i);
+      if (spread) {
+        t.y.to = -i * PITCH;
+        t.s.to = 1;
+        t.o.to = 1;
+      } else {
+        t.y.to = -i * TUCK;
+        t.s.to = 1 - i * SHRINK;
+        t.o.to = i < DEPTH ? 1 - i * 0.12 : 0;
+      }
+    });
+  }
+
+  // Real pointing spreads it (the stack's reach is its ::before).
+  let pointing = false;
+  stack.addEventListener('pointerenter', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    stopDemo();
+    pointing = true;
+  });
+  stack.addEventListener('pointerleave', () => (pointing = false));
+  stack.addEventListener('focusin', () => {
+    stopDemo();
+    pointing = true;
+  });
+  stack.addEventListener('focusout', () => (pointing = false));
+  hit.addEventListener('click', () => {
+    stopDemo();
+    raise();
+  });
+
+  // The demo: a timeline for the notices, and keyframes for the dot.
+  const FLICK = 3.55; // the dot's swipe starts here
+  type Key = [t: number, x: number, y: number, on: number];
+  const DOT: Key[] = [
+    [2.3, 440, 452, 0],
+    [2.6, 420, 366, 1],
+    [3.15, 300, 278, 1],
+    [FLICK, 300, 278, 1],
+    [3.95, 500, 274, 1],
+    [4.35, 460, 410, 1],
+    [4.6, 460, 430, 0],
+  ];
+  const PRESS: [number, number] = [3.5, 3.95];
+  const SPREAD: [number, number] = [2.62, 4.45];
+  const EVENTS: [number, () => void][] = [
+    [0.25, () => raise(0)],
+    [0.95, () => raise(1)],
+    [1.65, () => raise(2)],
+    [5.15, () => timeOut()],
+    [5.55, () => timeOut()],
+  ];
+  // In the demo the front notice times out first.
+  function timeOut() {
+    const front = toasts.filter((t) => !t.leaving).at(-1);
+    if (front) leave(front, 'time');
+  }
+  let demo = !reduce;
+  let demoClock = 0;
+  let next = 0;
+  let idle = 0;
+  let swiped: Toast | null = null;
+  const press = spring(1, 600, 30);
+  function stopDemo() {
+    if (!demo) return;
+    demo = false;
+    idle = 0;
+    touch.style.opacity = '0';
+    if (swiped?.grab) swiped.grab = null;
+  }
+  const ease = (p: number) => p * p * (3 - 2 * p);
+  function dotAt(t: number) {
+    if (t <= DOT[0][0]) return { x: DOT[0][1], y: DOT[0][2], on: 0 };
+    for (let i = 1; i < DOT.length; i++) {
+      const [t1, x1, y1, o1] = DOT[i];
+      const [t0, x0, y0, o0] = DOT[i - 1];
+      if (t > t1) continue;
+      const p = (t - t0) / (t1 - t0);
+      // The swipe itself speeds up, like a flick; the rest ease.
+      const e = t0 === FLICK ? p * p : ease(p);
+      return { x: x0 + (x1 - x0) * e, y: y0 + (y1 - y0) * e, on: o0 + (o1 - o0) * ease(p) };
+    }
+    return { x: DOT.at(-1)![1], y: DOT.at(-1)![2], on: 0 };
+  }
+
+  function frame(dt: number) {
+    if (demo) {
+      demoClock += dt;
+      if (demoClock >= LOOP) {
+        demoClock -= LOOP;
+        next = 0;
+      }
+      while (next < EVENTS.length && EVENTS[next][0] <= demoClock) EVENTS[next++][1]();
+      spread = demoClock >= SPREAD[0] && demoClock < SPREAD[1];
+      const d = dotAt(demoClock);
+      const held = demoClock >= PRESS[0] && demoClock < PRESS[1];
+      press.to = held ? 0.82 : 1;
+      // The dot drags the middle notice right.
+      if (held && !swiped) {
+        const here = toasts.filter((t) => !t.leaving);
+        swiped = here[here.length - 2] ?? null;
+        if (swiped) swiped.grab = { from: d.x, dx: 0, t: 0, v: 0 };
+      }
+      if (swiped?.grab) {
+        const dx = Math.max(0, d.x - swiped.grab.from);
+        swiped.grab.v = (dx - swiped.grab.dx) / Math.max(dt, 1e-3);
+        swiped.grab.dx = dx;
+        swiped.x.x = swiped.x.to = dx;
+        if (!held) {
+          const v = swiped.grab.v;
+          swiped.grab = null;
+          leave(swiped, 'swipe', v);
+        }
+      }
+      if (!held && swiped && !swiped.grab) swiped = null;
+      touch.style.opacity = Math.max(0, Math.min(1, d.on)).toFixed(3);
+      touch.style.transform = `translate(${d.x.toFixed(2)}px, ${d.y.toFixed(2)}px) scale(${press.x.toFixed(3)})`;
+    } else {
+      spread = pointing;
+      for (const t of toasts) {
+        if (t.leaving || spread || t.grab) continue;
+        t.life -= dt;
+        if (t.life <= 0) leave(t, 'time');
+      }
+      if (!reduce && !toasts.length && !pointing) {
+        idle += dt;
+        if (idle > IDLE) {
+          demo = true;
+          demoClock = 0;
+          next = 0;
+          made = 0;
+        }
+      } else idle = 0;
+    }
+
+    layout();
+    for (const t of toasts) for (const s of [t.y, t.s, t.x, t.o]) if (!t.grab || s !== t.x) step(s, dt);
+    step(press, dt);
+    toasts = toasts.filter((t) => {
+      const gone = t.leaving && (reduce || t.o.x < 0.01) && (t.leaving !== 'swipe' || t.x.x > OUT * 0.6 || reduce);
+      if (gone) t.el.remove();
+      return !gone;
+    });
+    for (const t of toasts) {
+      t.el.style.opacity = Math.max(0, Math.min(1, t.o.x)).toFixed(3);
+      t.el.style.transform = `translate(${t.x.x.toFixed(2)}px, ${t.y.x.toFixed(2)}px) scale(${t.s.x.toFixed(4)})`;
+    }
+  }
+
+  let then = performance.now();
+  function tick(now: number) {
+    const dt = Math.min(0.05, (now - then) / 1000);
+    then = now;
+    frame(dt);
+    requestAnimationFrame(tick);
+  }
+  document.fonts.load("500 20px 'Toast Sans'").then(() => {
+    frame(0);
+    then = performance.now();
+    requestAnimationFrame(tick);
+  });
+</script>

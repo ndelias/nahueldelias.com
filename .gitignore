@@ -16,3 +16,4 @@ src/assets/fixtures/posters/
 
 # Before/after crops of retouched media (scripts/import-media.mjs)
 .media-review/
+.loops-tmp/
