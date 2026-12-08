@@ -1,0 +1,388 @@
+---
+// A cheetah at full gallop, drawn as a halftone. The animal is a small rig:
+// a spine that stretches and gathers each stride, four legs on a rotary
+// gallop (left hind, right hind, right fore, left fore), a head that stays
+// level while the body bobs, and a tail that swings as a rudder. Each leg is
+// steered by its paw: on the ground the paw is pinned there, sliding back
+// at exactly the ground's speed, and in the air it follows a gallop's path
+// (flick back, fold up under the body, reach forward, pull back to land).
+// The elbows and knees are solved to meet it. Each frame is drawn flat into
+// a hidden canvas, then redrawn as dots, one per 8px cell, sized by how much
+// of the cell the cheetah covers. Coat dots are ochre, far-side legs a shade
+// darker, and each spot is exactly one dark dot, spread evenly over the
+// coat: the halftone and the coat are the same idea.
+//
+// No text but its scientific name, centred under it.
+//
+// Pointer across the frame: slower to the left, faster to the right.
+// Click: hold the frame, like a plate from a motion study; click again to
+// run. Reduced motion: one held frame, and a click steps to the next.
+---
+<div class="cheetah" data-cheetah>
+  <canvas width="640" height="480" aria-label="A cheetah galloping, drawn in dots" role="img" data-canvas></canvas>
+  <p class="name">Acinonyx jubatus</p>
+</div>
+
+<style>
+  /* Libre Caslon Text italic (OFL), self-hosted and cut down to the letters
+     of the name (2KB): the one face outside the site's two, and only here
+     (Nahuel, 2026-12-08). */
+  @font-face {
+    font-family: 'Libre Caslon Text';
+    font-style: italic;
+    font-weight: 400;
+    font-display: swap;
+    src: url('../../assets/fonts/libre-caslon-text-italic-cheetah.woff2') format('woff2');
+  }
+  .cheetah {
+    --paper: #f3efe6;
+    --ink: #1e1a15;
+    position: absolute;
+    inset: 0;
+    background: var(--paper);
+    color: var(--ink);
+    cursor: crosshair;
+  }
+  canvas {
+    position: absolute;
+    inset: 0;
+    width: 640px;
+    height: 480px;
+  }
+  .name {
+    position: absolute;
+    bottom: 40px;
+    left: 0;
+    right: 0;
+    margin: 0;
+    text-align: center;
+    font: italic 17px/1 'Libre Caslon Text', serif;
+  }
+</style>
+
+<script>
+  const COAT = '#e07a1f';
+  const COAT_FAR = '#b35d12';
+  const SPOT = '#1e1a15';
+  const GROUND = '#d6cdbb';
+  const CELL = 8; // px per dot
+  const FRAMES = 16; // held frames per stride, stepped through with reduced motion
+
+  const root = document.querySelector<HTMLElement>('[data-cheetah]')!;
+  const canvas = root.querySelector<HTMLCanvasElement>('[data-canvas]')!;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const dpr = devicePixelRatio || 1;
+  canvas.width = 640 * dpr;
+  canvas.height = 480 * dpr;
+  const out = canvas.getContext('2d')!;
+  out.scale(dpr, dpr);
+
+  // The flat drawing, at half size: one dot covers 4x4 of its pixels.
+  const flat = new OffscreenCanvas(320, 240);
+  const g = flat.getContext('2d', { willReadFrequently: true })!;
+  g.scale(0.5, 0.5);
+
+  type P = { x: number; y: number };
+  const TAU = Math.PI * 2;
+  const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+
+  // Spots, in body terms: u along the spine (0 hip, 1 shoulder), v px up
+  // or down from it. Scattered evenly: each new spot keeps its distance
+  // from the ones before (about two dots apart), so none clump.
+  let seed = 9;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const spots: { u: number; v: number }[] = [];
+  for (let tries = 0; tries < 2000 && spots.length < 60; tries++) {
+    const s = { u: rand() * 1.2 - 0.14, v: rand() * 54 - 30 };
+    if (spots.every((o) => Math.hypot((o.u - s.u) * 145, o.v - s.v) > 17)) spots.push(s);
+  }
+
+  // Paw paths, one stride from the moment the paw strikes. Each key is
+  // [share of the stride, x from the shoulder or hip at rest, y, then the
+  // angle of the paw (fore) or of the hock and toes (hind), in radians from
+  // straight down, + forward]. The first two keys are the paw's tip on the
+  // ground, at strike and push-off: in between it moves back by exactly the
+  // ground the body covers, so it never skids. The rest are the wrist or
+  // the heel in the air, which is what shapes the leg; in the air the path
+  // runs through those, and the tip hangs off them by the angles.
+  const GROUND_Y = 378; // paw tip on the ground
+  const STRIDE = 260; // px of ground per stride
+  const FORE_STANCE = 0.28;
+  const HIND_STANCE = 0.26;
+  const FORE_LENS = [76, 74, 22];
+  const HIND_LENS = [72, 70, 46, 16];
+  const along = (from: P, angle: number, len: number): P => ({ x: from.x + Math.sin(angle) * len, y: from.y + Math.cos(angle) * len });
+  // From a wrist or heel key to its tip (dir 1), or back (dir -1).
+  const hang = (k: number[], lens: number[], dir: number) => {
+    const angles = k.slice(3);
+    const segs = lens.slice(lens.length - angles.length);
+    let at = { x: k[1], y: k[2] };
+    const order = dir > 0 ? angles.map((_, i) => i) : angles.map((_, i) => angles.length - 1 - i);
+    for (const i of order) at = along(at, angles[i], dir * segs[i]);
+    return [k[0], at.x, at.y, ...angles];
+  };
+  type Leg = { tips: number[][]; joints: number[][]; lens: number[] };
+  const leg = (ground: number[][], air: number[][], lens: number[]): Leg => ({
+    tips: [...ground, ...air.map((k) => hang(k, lens, 1))],
+    joints: [...ground.map((k) => hang(k, lens, -1)), ...air],
+    lens,
+  });
+  const FORE = leg(
+    [
+      [0, 42, GROUND_Y, 1.0], // strikes, angled forward
+      [FORE_STANCE, 42 - STRIDE * FORE_STANCE, GROUND_Y, 1.2], // pushes off, angled back
+    ],
+    [
+      [0.4, -60, 332, -1.2], // flicks back, sole up
+      [0.56, -20, 300, -2.4], // folded under the chest, paw tucked
+      [0.72, 36, 340, -0.2], // swings through, paw hanging
+      [0.88, 75, 345, 0.8], // reaches
+    ],
+    FORE_LENS,
+  );
+  const HIND = leg(
+    [
+      [0, 60, GROUND_Y, 0.35, 1.4], // strikes, under the belly
+      [HIND_STANCE, 60 - STRIDE * HIND_STANCE, GROUND_Y, 0.95, 1.5], // pushes off
+    ],
+    [
+      [0.4, -118, 318, -1.35, -1.6], // stretched out behind, one long line
+      [0.62, -30, 272, -0.3, 0.1], // comes forward, foot tucked up
+      [0.78, 40, 304, 0.5, 0.9], // knee well forward
+      [0.91, 66, 322, 0.7, 1.2], // reaches
+    ],
+    HIND_LENS,
+  );
+  // The tip and angles at p: straight along the ground, and a smooth curve
+  // through the wrist or heel keys in the air.
+  function path(l: Leg, p: number) {
+    const keys = l.joints;
+    const n = keys.length;
+    let i = n - 1;
+    while (keys[i][0] > p) i--;
+    const next = (i + 1) % n;
+    const end = i + 1 === n ? 1 : keys[next][0];
+    const u = (p - keys[i][0]) / (end - keys[i][0]);
+    if (i === 0) return l.tips[0].map((v, j) => lerp(v, l.tips[1][j], u));
+    const km = keys[(i - 1 + n) % n];
+    const k1 = keys[next];
+    const k2 = keys[(i + 2) % n];
+    const k = keys[i].map((b, j) => {
+      const a = km[j], c = k1[j], d = k2[j];
+      return 0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (3 * b - a - 3 * c + d) * u * u * u);
+    });
+    // A paw in the air never dips through the ground: the whole foot lifts.
+    const tip = hang(k, l.lens, 1);
+    tip[2] = Math.min(tip[2], GROUND_Y);
+    return tip;
+  }
+  // Two bones from j to reach t (as near as they can), bending one way:
+  // +1 puts the middle joint behind (an elbow), -1 in front (a knee).
+  function reach(j: P, t: P, a: number, b: number, bend: number): P {
+    const dx = t.x - j.x;
+    const dy = t.y - j.y;
+    const d = Math.min(a + b - 0.01, Math.max(Math.abs(a - b) + 0.01, Math.hypot(dx, dy)));
+    const turn = Math.acos((a * a + d * d - b * b) / (2 * a * d));
+    const base = Math.atan2(dy, dx) + bend * turn;
+    return { x: j.x + Math.cos(base) * a, y: j.y + Math.sin(base) * a };
+  }
+  function foreLeg(j: P, rest: number, p: number): P[] {
+    const [, x, y, paw] = path(FORE, p);
+    const toe = { x: rest + x, y };
+    const wrist = along(toe, paw, -FORE_LENS[2]);
+    const elbow = reach(j, wrist, FORE_LENS[0], FORE_LENS[1], 1);
+    const dir = Math.atan2(wrist.y - elbow.y, wrist.x - elbow.x);
+    const w = { x: elbow.x + Math.cos(dir) * FORE_LENS[1], y: elbow.y + Math.sin(dir) * FORE_LENS[1] };
+    return [j, elbow, w, along(w, paw, FORE_LENS[2])];
+  }
+  function hindLeg(j: P, rest: number, p: number): P[] {
+    const [, x, y, hock, toes] = path(HIND, p);
+    const tip = { x: rest + x, y };
+    const ball = along(tip, toes, -HIND_LENS[3]);
+    const heel = along(ball, hock, -HIND_LENS[2]);
+    const knee = reach(j, heel, HIND_LENS[0], HIND_LENS[1], -1);
+    const dir = Math.atan2(heel.y - knee.y, heel.x - knee.x);
+    const h = { x: knee.x + Math.cos(dir) * HIND_LENS[1], y: knee.y + Math.sin(dir) * HIND_LENS[1] };
+    const b2 = along(h, hock, HIND_LENS[2]);
+    return [j, knee, h, b2, along(b2, toes, HIND_LENS[3])];
+  }
+
+  function limb(joints: P[], widths: number[], color: string) {
+    g.strokeStyle = color;
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    for (let i = 0; i < joints.length - 1; i++) {
+      g.lineWidth = widths[i];
+      g.beginPath();
+      g.moveTo(joints[i].x, joints[i].y);
+      g.lineTo(joints[i + 1].x, joints[i + 1].y);
+      g.stroke();
+    }
+    return joints;
+  }
+
+  // The whole animal at t, the share of one stride (0: hind paws strike,
+  // body gathered; 0.5: fore paws strike, body stretched).
+  function draw(t: number, ground: number) {
+    g.clearRect(0, 0, 640, 480);
+    const cx = 312;
+    const cy = 214;
+    const stretch = (1 - Math.cos(TAU * t)) / 2;
+    const arch = 30 * (1 - stretch);
+    const len = 118 + 54 * stretch;
+    const bob = -6 * Math.cos(2 * TAU * (t - 0.12));
+    const S = { x: cx + len / 2, y: cy + bob };
+    const H = { x: cx - len / 2, y: cy + bob + 2 + arch * 0.25 };
+    const mid = { x: (S.x + H.x) / 2, y: (S.y + H.y) / 2 };
+
+    // Far legs first, a shade darker, so the near ones read in front.
+    const phase = { hindL: 0, hindR: 0.07, foreR: 0.48, foreL: 0.56 };
+    const at = (offset: number) => (((t - offset) % 1) + 1) % 1;
+    const foreW = [28, 15, 11];
+    const hindW = [34, 18, 12, 10];
+    // Where the shoulder and hip sit on average: the paws' paths are
+    // measured from there, so the ground under them stays put.
+    const shoulder = cx + 72;
+    const hip = cx - 72;
+    const legs: { joints: P[] }[] = [];
+    legs.push({ joints: limb(hindLeg({ x: H.x - 2, y: H.y + 6 }, hip - 2, at(phase.hindR)), hindW, COAT_FAR) });
+    legs.push({ joints: limb(foreLeg({ x: S.x + 4, y: S.y + 16 }, shoulder + 4, at(phase.foreR)), foreW, COAT_FAR) });
+
+    // Tail: a rudder that swings late, curling up at the tip.
+    g.strokeStyle = COAT;
+    g.lineCap = 'round';
+    let tail = { x: H.x - 34, y: H.y - 14 };
+    const tailJoints: P[] = [tail];
+    for (let i = 0; i < 12; i++) {
+      const ang = Math.PI - 0.32 + 0.32 * Math.sin(TAU * t - i * 0.45) * (0.35 + i / 12) - i * 0.045;
+      const next = { x: tail.x + Math.cos(ang) * 11.5, y: tail.y + Math.sin(ang) * 11.5 };
+      g.lineWidth = lerp(13, 7, i / 11);
+      g.beginPath();
+      g.moveTo(tail.x, tail.y);
+      g.lineTo(next.x, next.y);
+      g.stroke();
+      tail = next;
+      tailJoints.push(next);
+    }
+
+    // Body: deep chest, tucked waist, a back that arches when gathered.
+    g.fillStyle = COAT;
+    g.beginPath();
+    g.moveTo(H.x - 40, H.y - 2);
+    g.quadraticCurveTo(H.x - 36, H.y - 34, H.x + 2, H.y - 34);
+    g.quadraticCurveTo(mid.x, Math.min(S.y, H.y) - 38 - arch, S.x - 6, S.y - 36);
+    g.quadraticCurveTo(S.x + 40, S.y - 32, S.x + 46, S.y + 4);
+    g.quadraticCurveTo(S.x + 42, S.y + 42, S.x + 12, S.y + 44);
+    g.quadraticCurveTo(mid.x, mid.y + 6 + arch * 0.4, H.x + 8, H.y + 24);
+    g.quadraticCurveTo(H.x - 32, H.y + 26, H.x - 40, H.y - 2);
+    g.fill();
+    g.beginPath();
+    g.ellipse(S.x + 8, S.y + 4, 42, 38, 0, 0, TAU);
+    g.ellipse(H.x - 6, H.y, 36, 31, 0, 0, TAU);
+    g.fill();
+
+    // Neck and head. The head holds its line while the body bobs.
+    const head = { x: S.x + 76, y: cy - 36 };
+    g.strokeStyle = COAT;
+    g.lineWidth = 34;
+    g.beginPath();
+    g.moveTo(S.x + 8, S.y - 12);
+    g.lineTo(head.x - 14, head.y + 4);
+    g.stroke();
+    g.beginPath();
+    g.ellipse(head.x, head.y, 24, 19, 0, 0, TAU);
+    g.ellipse(head.x + 21, head.y + 6, 14, 10, 0.15, 0, TAU);
+    g.ellipse(head.x - 11, head.y - 17, 6, 7, -0.3, 0, TAU);
+    g.fill();
+
+    legs.push({ joints: limb(hindLeg({ x: H.x - 6, y: H.y + 10 }, hip - 6, at(phase.hindL)), hindW, COAT) });
+    legs.push({ joints: limb(foreLeg({ x: S.x + 8, y: S.y + 18 }, shoulder + 8, at(phase.foreL)), foreW, COAT) });
+
+    // Spots and markings: the cells that print dark, wherever there's coat
+    // under them. One spot, one dot.
+    const marks = new Set<number>();
+    const mark = (x: number, y: number) => marks.add(Math.floor(y / CELL) * 1000 + Math.floor(x / CELL));
+    for (const s of spots) {
+      const bend = -arch * 4 * s.u * (1 - s.u) * 0.7;
+      mark(lerp(H.x, S.x, s.u), lerp(H.y, S.y, s.u) + s.v + bend);
+    }
+    // Upper legs: a spot on each thigh and forearm.
+    for (const leg of legs) for (const i of [0, 1]) mark(lerp(leg.joints[i].x, leg.joints[i + 1].x, 0.5), lerp(leg.joints[i].y, leg.joints[i + 1].y, 0.5));
+    // Tail rings toward the tip, the eye, and the tear line down the face.
+    for (const i of [7, 9, 11]) mark(tailJoints[i].x, tailJoints[i].y);
+    mark(head.x + 4, head.y - 5);
+    mark(head.x + 14, head.y + 9);
+
+    // Halftone it.
+    const px = g.getImageData(0, 0, 320, 240).data;
+    out.fillStyle = '#f3efe6';
+    out.fillRect(0, 0, 640, 480);
+    const n = CELL / 2;
+    for (let cy2 = 0; cy2 < 240; cy2 += n) {
+      for (let cx2 = 0; cx2 < 320; cx2 += n) {
+        let a = 0;
+        let far = 0;
+        for (let y = cy2; y < cy2 + n; y++) {
+          for (let x = cx2; x < cx2 + n; x++) {
+            const i = (y * 320 + x) * 4;
+            const alpha = px[i + 3];
+            if (!alpha) continue;
+            a += alpha;
+            if (px[i] < 200) far += alpha;
+          }
+        }
+        const cover = a / (n * n * 255);
+        if (cover < 0.05) continue;
+        out.fillStyle = marks.has((cy2 / n) * 1000 + cx2 / n) ? SPOT : far > a * 0.5 ? COAT_FAR : COAT;
+        out.beginPath();
+        out.arc(cx2 * 2 + CELL / 2, cy2 * 2 + CELL / 2, (CELL / 2) * 1.02 * Math.sqrt(cover), 0, TAU);
+        out.fill();
+      }
+    }
+
+    // The ground runs under the paws at the cheetah's speed.
+    out.fillStyle = GROUND;
+    const y = 384;
+    for (let x = -((ground % 16) + 16); x < 640; x += 16) {
+      out.beginPath();
+      out.arc(x, y, 1.6, 0, TAU);
+      out.fill();
+    }
+  }
+
+  // Run it.
+  let stride = 0; // strides run so far
+  let ground = 0;
+  let speed = 1; // strides a second
+  let held = reduce;
+  let last = performance.now();
+  const show = () => {
+    const t = stride % 1;
+    draw(t, ground);
+  };
+  const tick = (now: number) => {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    if (!held) {
+      stride += dt * speed * 1.25;
+      ground += dt * speed * 1.25 * 260;
+      show();
+    }
+    requestAnimationFrame(tick);
+  };
+  root.addEventListener('pointermove', (e) => {
+    const r = root.getBoundingClientRect();
+    speed = lerp(0.45, 1.6, Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)));
+  });
+  root.addEventListener('pointerleave', () => (speed = 1));
+  root.addEventListener('click', () => {
+    if (reduce) {
+      stride = (Math.floor((stride % 1) * FRAMES) + 1) / FRAMES;
+      return show();
+    }
+    held = !held;
+  });
+  stride = reduce ? 0.5 : 0;
+  show();
+  if (!reduce) requestAnimationFrame(tick);
+</script>

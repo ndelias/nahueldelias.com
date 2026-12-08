@@ -89,12 +89,14 @@ const SITE = [
   { name: 'part-1440-dark', viewport: DESKTOP, colorScheme: 'dark', path: '/work/vers1ons/distribution/' },
   { name: 'part-390-light', viewport: PHONE, colorScheme: 'light', path: '/work/vers1ons/distribution/' },
   { name: 'part-390-dark', viewport: PHONE, colorScheme: 'dark', path: '/work/vers1ons/distribution/' },
-  // /motion, full length, under reduced motion: the pieces hold still (no
-  // autoplay, the shader's one fixed frame), so the shot is the same every run.
-  { name: 'motion-1440-light', viewport: DESKTOP, colorScheme: 'light', path: '/motion/', reducedMotion: 'reduce' },
-  { name: 'motion-1440-dark', viewport: DESKTOP, colorScheme: 'dark', path: '/motion/', reducedMotion: 'reduce' },
-  { name: 'motion-390-light', viewport: PHONE, colorScheme: 'light', path: '/motion/', reducedMotion: 'reduce' },
-  { name: 'motion-390-dark', viewport: PHONE, colorScheme: 'dark', path: '/motion/', reducedMotion: 'reduce' },
+  // /motion, under reduced motion: the globe holds still and shows each
+  // tile's still, no recordings, so the shot is the same every run. One
+  // screen, not full length: the globe is a viewport tall, so growing the
+  // viewport to the page would grow the page with it.
+  { name: 'motion-1440-light', viewport: DESKTOP, colorScheme: 'light', path: '/motion/', reducedMotion: 'reduce', oneScreen: true },
+  { name: 'motion-1440-dark', viewport: DESKTOP, colorScheme: 'dark', path: '/motion/', reducedMotion: 'reduce', oneScreen: true },
+  { name: 'motion-390-light', viewport: PHONE, colorScheme: 'light', path: '/motion/', reducedMotion: 'reduce', oneScreen: true },
+  { name: 'motion-390-dark', viewport: PHONE, colorScheme: 'dark', path: '/motion/', reducedMotion: 'reduce', oneScreen: true },
 ];
 
 // Case study pages against their canvas mocks, block by block: [name, site
@@ -178,7 +180,7 @@ async function loadAll(page) {
 }
 
 /** Load a page in a fresh context and put it in the given state. */
-async function shoot(browser, origin, { viewport, colorScheme, view, next = 0, path, reducedMotion = 'no-preference' }) {
+async function shoot(browser, origin, { viewport, colorScheme, view, next = 0, path, reducedMotion = 'no-preference', oneScreen = false }) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, colorScheme, reducedMotion });
   // Every visit lands in light; dark is the toggle's choice, saved before
   // the page loads, as a returning visitor's would be.
@@ -230,6 +232,8 @@ async function shoot(browser, origin, { viewport, colorScheme, view, next = 0, p
   if (path) {
     await loadAll(page);
     await settle(page);
+  }
+  if (path && !oneScreen) {
     // Full length by growing the viewport to the page, not fullPage: Chrome's
     // beyond-viewport capture fires a scroll on inner scrollers (the part
     // page's sibling strip jumps from where its script put it).
@@ -251,11 +255,13 @@ async function shoot(browser, origin, { viewport, colorScheme, view, next = 0, p
     );
     await page.setViewportSize({ width: viewport.width, height });
     await settle(page);
-    // /motion appends its following pages as the end nears (all at once in
-    // a viewport this tall), and its pieces mount once their stage is near.
+  }
+  if (path) {
+    // /motion's globe places its tiles from its script and gives each its
+    // still after load; the colour round each is read off it when idle.
     await page
       .waitForFunction(
-        () => !document.querySelector('[data-pieces]') || (document.documentElement.hasAttribute('data-motion-done') && !document.querySelector('[data-piece]:not(.is-live)')),
+        () => !document.querySelector('[data-globe]') || [...document.querySelectorAll('[data-tile]')].every((t) => t.style.transform && t.querySelector('.media').getAttribute('src') && t.querySelector('.media').complete),
         null,
         { timeout: 15_000 },
       )

@@ -1,8 +1,8 @@
-// Measures each globe loop (src/lab/motion/loops/*.mp4): its background
+// Measures each globe loop (src/motion/loops/*.mp4): its background
 // colour, and the box its moving parts cover over the whole loop, as shares
 // of the frame. The globe uses these to fit each tile, whatever its shape,
 // so the component is never cut off and the space round it is filled with
-// its own background. Writes src/lab/motion/loops/boxes.json.
+// its own background. Writes src/motion/loops/boxes.json.
 //
 //   node scripts/loop-boxes.mjs            every loop
 //   node scripts/loop-boxes.mjs swipe hold  just these (the rest are kept)
@@ -12,7 +12,7 @@
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 
-const DIR = 'src/lab/motion/loops';
+const DIR = 'src/motion/loops';
 const OUT = `${DIR}/boxes.json`;
 const W = 160;
 const H = 120;
