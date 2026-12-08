@@ -1,0 +1,323 @@
+---
+// Hold to sign, rebuilt alone: one white pill on signal orange, nothing
+// else. Holding presses it in a little and sweeps ink across it; the label
+// is printed twice, and the inked copy is clipped to the sweep, so the
+// words turn over as the ink passes them. Let go early and the ink drains
+// three times faster than it came, so a slip costs little. Hold for 1.2s
+// and the pill springs into a circle and a check draws itself; then it
+// springs back and the ink drains.
+//
+// It demonstrates itself: a soft touch dot comes in, slips once, then holds
+// through. Touch it (or Space/Enter) and the demo steps aside; it comes back
+// after a few idle seconds. Everything runs off performance.now and
+// requestAnimationFrame, so the recorder's virtual clock drives it frame by
+// frame and the 5.6s demo loops exactly.
+//
+// Reduced motion: no springs and no demo; holding still fills (the fill is
+// the feedback) and the check appears without drawing.
+---
+<div class="hold-piece" data-hold-piece>
+  <div class="stage">
+    <button type="button" class="pill" data-pill aria-label="Hold to sign">
+      <span class="label">Hold to sign</span>
+      <span class="ink" aria-hidden="true"><span class="label">Hold to sign</span></span>
+      <svg class="check" viewBox="0 0 76 76" aria-hidden="true"><path d="M27 39.5l7.5 7.5L50 31" pathLength="1" /></svg>
+    </button>
+    <span class="touch" aria-hidden="true" data-touch></span>
+  </div>
+  <p class="visually-hidden" aria-live="polite" data-status></p>
+</div>
+
+<style>
+  @font-face {
+    font-family: 'Instrument Sans';
+    font-weight: 500;
+    src: url('../../assets/fonts/instrument-sans-latin-500-normal.woff2') format('woff2');
+  }
+  .hold-piece {
+    --bg: #ff5a36;
+    --pill: #ffffff;
+    --ink: #141414;
+    --h: 76px;
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: var(--bg);
+    font: 500 21px/1 'Instrument Sans', system-ui, sans-serif;
+    letter-spacing: -0.01em;
+  }
+  .stage {
+    position: relative;
+  }
+  .pill {
+    position: relative;
+    display: block;
+    width: 300px;
+    height: var(--h);
+    padding: 0;
+    border: 0;
+    border-radius: calc(var(--h) / 2);
+    background: var(--pill);
+    color: var(--ink);
+    font: inherit;
+    letter-spacing: inherit;
+    cursor: pointer;
+    overflow: hidden;
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+    box-shadow:
+      0 1px 2px rgb(90 20 0 / 0.12),
+      0 14px 36px -10px rgb(90 20 0 / 0.45);
+    will-change: transform, width;
+  }
+  .pill:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 4px;
+  }
+  .label {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    white-space: nowrap;
+  }
+  .ink {
+    position: absolute;
+    inset: 0;
+    background: var(--ink);
+    color: var(--pill);
+    border-radius: inherit;
+    clip-path: inset(0 calc((1 - var(--p, 0)) * 100%) 0 0 round calc(var(--h) / 2));
+  }
+  .check {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: var(--h);
+    height: var(--h);
+    margin-left: calc(var(--h) / -2);
+    fill: none;
+    stroke: var(--pill);
+    stroke-width: 3.25;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 1;
+    stroke-dashoffset: calc(1 - var(--c, 0));
+    opacity: var(--co, 0);
+  }
+  .touch {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 54px;
+    height: 54px;
+    margin: -27px 0 0 -27px;
+    border-radius: 50%;
+    background: rgb(20 20 20 / 0.16);
+    box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.7);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+</style>
+
+<script>
+  const HOLD = 1.2; // s to fill
+  const DRAIN = 3; // times faster than filling
+  const RESET = 1.6; // s the check holds
+  const WIDE = 300;
+  const ROUND = 76;
+  const LOOP = 5.6; // the demo, s
+  // The demo: [time, 'down' | 'up'], with the touch dot's x offset.
+  const DEMO: [number, 'down' | 'up', number][] = [
+    [0.55, 'down', 108],
+    [0.95, 'up', 108],
+    [1.6, 'down', 108],
+    [2.82, 'up', 108],
+  ];
+  const IDLE = 3; // s untouched before the demo comes back
+
+  const root = document.querySelector<HTMLElement>('[data-hold-piece]')!;
+  const pill = root.querySelector<HTMLButtonElement>('[data-pill]')!;
+  const touch = root.querySelector<HTMLElement>('[data-touch]')!;
+  const status = root.querySelector<HTMLElement>('[data-status]')!;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // A spring: position, velocity, target, stiffness, damping.
+  type Spring = { x: number; v: number; to: number; k: number; c: number };
+  const spring = (x: number, k: number, c: number): Spring => ({ x, v: 0, to: x, k, c });
+  const stepSpring = (s: Spring, dt: number) => {
+    if (reduce) {
+      s.x = s.to;
+      s.v = 0;
+      return;
+    }
+    // A few substeps keep a stiff spring stable at 30fps.
+    const n = 4;
+    const h = dt / n;
+    for (let i = 0; i < n; i++) {
+      s.v += (-s.k * (s.x - s.to) - s.c * s.v) * h;
+      s.x += s.v * h;
+    }
+  };
+
+  const width = spring(WIDE, 210, 22); // a touch of overshoot into the circle
+  const press = spring(1, 520, 30);
+  const dot = spring(0, 600, 40); // the touch dot's presence, 0..1
+  const words = spring(1, 1400, 75); // the labels' opacity
+
+  let p = 0; // the ink, 0..1
+  let holding = false;
+  let done = 0; // s left showing the check; 0 when not done
+  let check = 0; // the check's draw, 0..1
+  let draining = false;
+  let morph = 0; // s until the pill closes into a circle
+
+  let demo = !reduce;
+  let demoClock = 0;
+  let next = 0; // the next demo event
+  let idle = 0; // s since the last real touch ended
+  let user = false; // a real hold is in progress
+
+  function down() {
+    if (done || holding) return;
+    holding = true;
+    draining = false;
+    press.to = 0.965;
+  }
+  function up() {
+    if (!holding) return;
+    holding = false;
+    press.to = 1;
+  }
+  function finish() {
+    holding = false;
+    press.to = 1;
+    done = RESET;
+    morph = 0.07; // the label clears first
+    words.to = 0;
+    status.textContent = 'Signed';
+  }
+  function unfinish() {
+    done = 0;
+    width.to = WIDE;
+    words.to = 1;
+    check = 0;
+    status.textContent = '';
+    draining = true; // the ink waits for the pill to open, then drains
+  }
+
+  function frame(dt: number) {
+    // The demo's own clock, and its events.
+    if (demo && !user) {
+      demoClock += dt;
+      if (demoClock >= LOOP) {
+        demoClock -= LOOP;
+        next = 0;
+      }
+      while (next < DEMO.length && DEMO[next][0] <= demoClock) {
+        const [, kind, x] = DEMO[next++];
+        touch.style.left = `calc(50% + ${x}px)`;
+        if (kind === 'down') {
+          dot.to = 1;
+          down();
+        } else {
+          dot.to = 0;
+          up();
+        }
+      }
+    } else if (!user && !holding && !done && p === 0) {
+      idle += dt;
+      if (idle > IDLE && !reduce) {
+        demo = true;
+        demoClock = 0;
+        next = 0;
+      }
+    }
+
+    // The ink.
+    if (holding) {
+      p = Math.min(1, p + dt / HOLD);
+      if (p === 1) finish();
+    } else if (done) {
+      if (morph > 0) {
+        morph -= dt;
+        if (morph <= 0) {
+          width.to = ROUND;
+          press.v = reduce ? 0 : 0.9; // a small pop as it closes
+        }
+      } else check = Math.min(1, check + dt / 0.32);
+      done = Math.max(0, done - dt);
+      if (done === 0) unfinish();
+    } else if (!draining || width.x > WIDE - 6) {
+      p = Math.max(0, p - (dt * DRAIN) / HOLD);
+      if (p === 0) draining = false;
+    }
+
+    for (const s of [width, press, dot, words]) stepSpring(s, dt);
+
+    pill.style.width = `${width.x.toFixed(2)}px`;
+    pill.style.transform = `scale(${press.x.toFixed(4)})`;
+    pill.style.setProperty('--p', p.toFixed(4));
+    pill.style.setProperty('--c', (reduce && done ? 1 : check).toFixed(4));
+    pill.style.setProperty('--co', done ? '1' : '0');
+    for (const l of pill.querySelectorAll<HTMLElement>('.label')) l.style.opacity = Math.max(0, words.x).toFixed(3);
+    const d = Math.max(0, Math.min(1, dot.x));
+    touch.style.opacity = (d * (demo ? 1 : 0)).toFixed(3);
+    touch.style.transform = `scale(${(0.7 + 0.3 * d * (holding ? 0.94 : 1)).toFixed(3)})`;
+  }
+
+  let last = performance.now();
+  function tick(now: number) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    frame(dt);
+    requestAnimationFrame(tick);
+  }
+
+  // A real touch takes over from the demo.
+  const take = () => {
+    if (demo) {
+      demo = false;
+      dot.to = 0;
+      if (holding) up();
+    }
+    user = true;
+    idle = 0;
+    down();
+  };
+  const leave = () => {
+    if (!user) return;
+    user = false;
+    up();
+  };
+  pill.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    pill.setPointerCapture(e.pointerId);
+    take();
+  });
+  pill.addEventListener('pointerup', leave);
+  pill.addEventListener('pointercancel', leave);
+  pill.addEventListener('lostpointercapture', leave);
+  pill.addEventListener('contextmenu', (e) => e.preventDefault());
+  pill.addEventListener('keydown', (e) => {
+    if (e.key !== ' ' && e.key !== 'Enter') return;
+    e.preventDefault();
+    if (!e.repeat) take();
+  });
+  pill.addEventListener('keyup', (e) => {
+    if (e.key === ' ' || e.key === 'Enter') leave();
+  });
+  pill.addEventListener('blur', leave);
+
+  frame(0);
+  document.fonts.ready.then(() => requestAnimationFrame(tick));
+</script>

@@ -12,7 +12,6 @@
 // /work (`contact`), the bottom-right corner carries the resume (a new tab)
 // and Contact (email), small. Every page but the homepage and /work ends on the
 // site footer (Footer.astro), after the frame.
-import { getCollection } from 'astro:content';
 import Footer from './Footer.astro';
 import Icon from './Icon.astro';
 import ThemeToggle from './ThemeToggle.astro';
@@ -33,10 +32,7 @@ const CONTACT = 'mailto:njdelias@gmail.com';
 const RESUME = '/nahuel-delias-resume.pdf';
 
 const pages = Object.keys(import.meta.glob('../pages/**/*.astro'));
-// /motion is a dynamic route that exists only while it has pieces.
-const motion = (await getCollection('motion')).length > 0;
-const exists = (path: string) =>
-  path === '/' || (path === '/motion' ? motion : pages.some((p) => p === `../pages${path}.astro` || p === `../pages${path}/index.astro`));
+const exists = (path: string) => path === '/' || pages.some((p) => p === `../pages${path}.astro` || p === `../pages${path}/index.astro`);
 
 const NAV = [
   { label: 'Work', href: '/work' },

@@ -20,6 +20,3 @@ export type Discipline = (typeof DISCIPLINES)[number];
 export const FRAMES = ['desktop', 'phone', 'detail'] as const;
 export type FrameType = (typeof FRAMES)[number];
 
-// How a /motion piece is built, in the order its label lists them.
-export const TECHNIQUES = ['CSS', 'SVG', 'TS', 'Canvas', 'WebGL', 'GLSL'] as const;
-export type Technique = (typeof TECHNIQUES)[number];

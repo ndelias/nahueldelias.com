@@ -39,7 +39,9 @@ read as evidence of craft, performance sense and taste.
 - Sections render only when they have entries. No empty states, no "coming soon".
 - Fonts: Instrument Sans 400/500 + DM Mono 400. Self-hosted, Latin subset
   (narrowed by scripts/subset-fonts.py to keep / inside the LCP budget),
-  font-display: swap, preloaded. No other families.
+  font-display: swap, preloaded. No other families. One exception, approved
+  by Nahuel: Libre Caslon Text italic for the cheetah's name on
+  /motion/cheetah/ only, self-hosted and cut down to its letters.
 - Symbols (← → ↗ ●) are not in the subset font files. Draw them as inline SVG
   (currentColor, sized to the text) rather than relying on a fallback font.
   The reference mock uses the system fallback; don't copy that.

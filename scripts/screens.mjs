@@ -89,8 +89,8 @@ const SITE = [
   { name: 'part-1440-dark', viewport: DESKTOP, colorScheme: 'dark', path: '/work/vers1ons/distribution/' },
   { name: 'part-390-light', viewport: PHONE, colorScheme: 'light', path: '/work/vers1ons/distribution/' },
   { name: 'part-390-dark', viewport: PHONE, colorScheme: 'dark', path: '/work/vers1ons/distribution/' },
-  // /motion, full length, under reduced motion: the pieces hold still (no
-  // autoplay, the shader's one fixed frame), so the shot is the same every run.
+  // /motion, under reduced motion: the globe holds still and shows each
+  // tile's still, no recordings, so the shot is the same every run.
   { name: 'motion-1440-light', viewport: DESKTOP, colorScheme: 'light', path: '/motion/', reducedMotion: 'reduce' },
   { name: 'motion-1440-dark', viewport: DESKTOP, colorScheme: 'dark', path: '/motion/', reducedMotion: 'reduce' },
   { name: 'motion-390-light', viewport: PHONE, colorScheme: 'light', path: '/motion/', reducedMotion: 'reduce' },
@@ -251,11 +251,11 @@ async function shoot(browser, origin, { viewport, colorScheme, view, next = 0, p
     );
     await page.setViewportSize({ width: viewport.width, height });
     await settle(page);
-    // /motion appends its following pages as the end nears (all at once in
-    // a viewport this tall), and its pieces mount once their stage is near.
+    // /motion's globe places its tiles from its script, and paints round
+    // each still the colour read off its corner once the still has loaded.
     await page
       .waitForFunction(
-        () => !document.querySelector('[data-pieces]') || (document.documentElement.hasAttribute('data-motion-done') && !document.querySelector('[data-piece]:not(.is-live)')),
+        () => !document.querySelector('[data-globe]') || [...document.querySelectorAll('[data-tile] video')].every((v) => v.closest('[data-tile]').style.transform),
         null,
         { timeout: 15_000 },
       )
