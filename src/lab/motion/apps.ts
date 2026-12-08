@@ -50,9 +50,5 @@ export const SCENES: Record<string, Scene> = {
   'swipe-delete': { live: true, tile: '#B8D8C0', tokens: { ...light('#1F5FD6', '#0D1B33'), '--warn': '#E5484D' } },
   'toast-stack': { tile: '#e0a650', tokens: light('#0a64d8') },
   'hold-to-confirm': { live: true, tile: '#2E4740', tokens: { ...light('#3E63F5', '#101830'), '--bg': '#F5F7FF' } },
-  'quote-rotator': { tile: '#ffffff', tokens: {} },
-  'cross-morph': { tile: '#ffffff', tokens: {} },
-  'dot-field': { tile: '#ffffff', tokens: {} },
-  'dot-number': { tile: '#ffffff', tokens: {} },
   scramble: { tile: '#E9E6DF', tokens: { '--bg': '#E9E6DF', '--ink': '#1B1A18', '--line': 'rgb(27 26 24 / 0.12)' } },
 };

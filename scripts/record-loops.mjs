@@ -185,37 +185,6 @@ const PLAY = {
     await p.mouse.move(W / 2, 20 * Z);
     await wait(p, 3200);
   },
-  // Vera's four: each steps through its states by its own buttons and ends
-  // on the one it started on.
-  'quote-rotator': async (p, s) => {
-    const next = s.locator('[data-step="1"]');
-    for (let i = 0; i < 4; i++) {
-      await wait(p, 2600);
-      await tap(p, next);
-    }
-    await wait(p, 1400);
-  },
-  'cross-morph': async (p, s) => {
-    for (const id of ['brief', 'examine', 'signoff', 'map']) {
-      await wait(p, 1500);
-      await tap(p, s.locator(`[data-icon="${id}"]`));
-    }
-    await wait(p, 1500);
-  },
-  'dot-field': async (p, s) => {
-    for (const to of ['sorted', 'mixed']) {
-      await wait(p, 1200);
-      await tap(p, s.locator(`[data-layout="${to}"]`));
-      await wait(p, 2600);
-    }
-  },
-  'dot-number': async (p, s) => {
-    for (const i of [1, 2, 3, 0]) {
-      await wait(p, 1900);
-      await tap(p, s.locator(`[data-pick="${i}"]`));
-    }
-    await wait(p, 1900);
-  },
 };
 
 // Art: seconds to record, and whether the loop is cut or cross-faded.
