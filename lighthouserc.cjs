@@ -1,5 +1,5 @@
 // Lighthouse CI (§6). Every audited page must score ≥ 95 in performance,
-// accessibility and best practices, with LCP < 1.2s, CLS < 0.05 and no
+// accessibility and best practices, with LCP < 1.5s, CLS < 0.05 and no
 // contrast failures, on simulated mobile 4G.
 //
 // SEO is asserted on every page that can be indexed. A fixture page carries
@@ -25,7 +25,7 @@ const BUDGET = {
   'categories:performance': median(0.95),
   'categories:accessibility': median(0.95),
   'categories:best-practices': median(0.95),
-  'largest-contentful-paint': ['error', { maxNumericValue: 1199, aggregationMethod: 'median' }],
+  'largest-contentful-paint': ['error', { maxNumericValue: 1499, aggregationMethod: 'median' }],
   'cumulative-layout-shift': ['error', { maxNumericValue: 0.049, aggregationMethod: 'median' }],
   'color-contrast': median(1),
 };

@@ -40,7 +40,7 @@ const heroMeta = hero?.video ? ['Walkthrough', 'muted', hero.duration].filter(Bo
     until a hero outgrows it) and the title's (sans 500). Mono loads on use. */}
 <Base title={`${data.title} — Nahuel D'Elias`} description={data.tagline} noindex={data.fixture} preload={['sans-400', 'sans-500']}>
   <DeferredStyles slot="head" />
-  <Frame>
+  <Frame deferred>
     <a slot="top-center" class="back" href="/work">(<Icon name="arrow-left" /> Index)</a>
     <main class:list={['case container', { hub: isHub }]}>
       {/* A hub carries its parts' row on top, as each part does. */}

@@ -203,7 +203,7 @@ Treat these as CI gates, not aspirations. Failing the budget should fail the bui
 
 | Metric | Budget |
 |---|---|
-| LCP (mobile, throttled 4G) | < 1.2s |
+| LCP (mobile, throttled 4G) | < 1.5s (was 1.2s until 2026-12-07) |
 | CLS | < 0.05 |
 | JS shipped on `/` | < 100KB compressed |
 | Lighthouse (all four categories) | ≥ 95 |

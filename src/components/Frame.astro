@@ -6,16 +6,24 @@
 // Nav items render only once they have somewhere to go, the same rule as
 // sections: no dead links. The name leads home (/, the About page). On
 // /work (`contact`), the bottom-right corner carries the resume (a new tab)
-// and Contact (email), small.
+// and Contact (email), small. Every page but the homepage and /work ends on the
+// site footer (Footer.astro), after the frame.
 import { getCollection } from 'astro:content';
+import Footer from './Footer.astro';
 import Icon from './Icon.astro';
 import ThemeToggle from './ThemeToggle.astro';
 
 interface Props {
   /** The resume and Contact links in the bottom-right corner. */
   contact?: boolean;
+  /** The page loads deferred.css in its head, which the footer's styles
+      are in (Footer.astro). */
+  deferred?: boolean;
+  /** The site footer. Off on the homepage, and on /work, which is one
+      screen (the strip) with its own resume and contact corner. */
+  footer?: boolean;
 }
-const { contact = false } = Astro.props;
+const { contact = false, deferred = false, footer = true } = Astro.props;
 
 const CONTACT = 'mailto:njdelias@gmail.com';
 const RESUME = '/nahuel-delias-resume.pdf';
@@ -64,6 +72,7 @@ const bottom = Astro.slots.has('bottom-start') || Astro.slots.has('bottom-center
     </footer>
   )}
 </div>
+{footer && here !== '/' && <Footer nav={NAV} deferred={deferred} />}
 
 <style>
   .frame {

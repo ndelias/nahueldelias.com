@@ -1,22 +1,25 @@
 #!/usr/bin/env node
-// HTML budget: every built page's HTML must stay under 14.0KB gzipped. The
-// HTML carries the page's critical CSS inline (astro.config.mjs) and is the
-// one request every page's first paint waits on. 14KB is about what TCP's
-// first round trip carries (initial window: 10 packets of ~1460 bytes, less
-// headers): a page that fits arrives in one round trip; one byte over needs
-// a second, which costs ~150ms of LCP on Lighthouse's mobile 4G (measured
-// 2026-10-06: Distribution at 14.8KB went from 1053ms to 1202ms). So this
-// gate is that limit, not a margin over the largest page. Keep pages under
-// it by moving below-the-fold styles and behaviour out of the HTML
-// (deferred.css, AfterLoad), not by raising it. Gzip at the default level,
-// like the JS budget. Dependency-free.
+// HTML size report: every built page's HTML, and whether it reaches a
+// visitor in one round trip. A report, not a gate (since 2026-12-07): a
+// second round trip is allowed, and lighthouserc.cjs holds the line that
+// matters (LCP under 1.5s on mobile 4G).
+//
+// Why it's still worth seeing: TCP's first round trip carries about 14.4KB
+// of a page (initial window: 10 packets of ~1460 bytes, less headers). Past
+// that the page needs a second trip, ~150ms more LCP on Lighthouse's mobile
+// 4G (measured 2026-12-07: Licensing 1052ms at 14.4KB, 1203ms just over).
+// Vercel sends Brotli at quality 3 (matched byte for byte against the live
+// site; it can't be changed and it ignores precompressed files), which for
+// these pages comes out ~5% larger than gzip. So this reports both: gzip
+// (what Lighthouse CI's local server sends) and Brotli q3 (what visitors
+// get), and marks pages past one trip. Dependency-free.
 
 import { readFile, readdir, appendFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
-import { gzipSync } from 'node:zlib';
+import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
 
-const BUDGET = 14_000; // bytes, gzipped: TCP's first round trip
+const ONE_TRIP = 14_400; // bytes on the wire: TCP's first round trip, less headers
 const DIST = resolve(process.argv[2] ?? 'dist');
 const kb = (n) => `${(n / 1000).toFixed(1)} KB`;
 
@@ -38,17 +41,14 @@ async function pages(dir) {
 const sizes = [];
 for (const file of await pages(DIST)) {
   const path = '/' + relative(DIST, file).split(sep).join('/').replace(/index\.html$/, '');
-  sizes.push({ path, gzip: gzipSync(await readFile(file)).length });
+  const html = await readFile(file);
+  const br = brotliCompressSync(html, { params: { [constants.BROTLI_PARAM_QUALITY]: 3 } }).length;
+  sizes.push({ path, gzip: gzipSync(html).length, br });
 }
-sizes.sort((a, b) => b.gzip - a.gzip);
+sizes.sort((a, b) => b.br - a.br);
 
-const over = sizes.filter((s) => s.gzip > BUDGET);
-const lines = sizes.map((s) => `${s.gzip > BUDGET ? 'OVER' : 'ok  '}  ${kb(s.gzip).padStart(8)}  ${s.path}`);
-lines.push(
-  over.length
-    ? `FAIL: ${over.map((s) => `${s.path} is ${kb(s.gzip)}`).join(', ')}, over the ${kb(BUDGET)} HTML budget`
-    : `PASS: ${sizes.length} pages under the ${kb(BUDGET)} HTML budget (largest ${sizes[0].path}, ${kb(sizes[0].gzip)})`,
-);
-(over.length ? console.error : console.log)(lines.join('\n'));
-if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, `### HTML budget\n\n\`\`\`\n${lines.join('\n')}\n\`\`\`\n`);
-process.exit(over.length ? 1 : 0);
+const two = sizes.filter((s) => s.br > ONE_TRIP);
+const lines = ['            gzip  Vercel br', ...sizes.map((s) => `${s.br > ONE_TRIP ? '2 trips' : '1 trip '}  ${kb(s.gzip).padStart(8)}  ${kb(s.br).padStart(8)}  ${s.path}`)];
+lines.push(`${sizes.length} pages; ${two.length} past one round trip (${kb(ONE_TRIP)} as Vercel sends it). LCP is gated in lighthouserc.cjs.`);
+console.log(lines.join('\n'));
+if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, `### HTML size\n\n\`\`\`\n${lines.join('\n')}\n\`\`\`\n`);

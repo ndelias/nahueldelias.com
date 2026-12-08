@@ -19,16 +19,18 @@ read as evidence of craft, performance sense and taste.
 
 ## Hard rules
 - Budgets are CI gates and must fail the build (§6):
-  JS on `/` < 100KB compressed (checked on every page) · LCP < 1.2s
+  JS on `/` < 100KB compressed (checked on every page) · LCP < 1.5s
   (mobile, throttled 4G) · CLS < 0.05 · Lighthouse ≥ 95 in all four
   categories (SEO skipped only on noindexed fixture pages) · WCAG AA
   contrast.
-- HTML budget: every page's HTML < 14.0KB gzipped (scripts/check-html.mjs).
-  That's about what TCP's first round trip carries: over it, the page needs
-  a second round trip and LCP on mobile 4G jumps ~150ms (measured: 1053ms →
-  1202ms). It's that limit, not a margin; don't raise it to make a page fit.
-  Keep below-the-fold styles in src/styles/deferred.css and behaviours in
-  src/scripts/ (loaded after the first paint by DeferredStyles/AfterLoad).
+- HTML size is reported, not gated (scripts/check-html.mjs, since
+  2026-12-07: Nahuel decided a second round trip is fine). It prints each
+  page's gzip and Brotli q3 size (what Vercel sends; its level can't be
+  changed and it ignores precompressed files) and marks pages past one TCP
+  round trip (~14.4KB on the wire), which costs ~150ms of mobile LCP. The
+  LCP gate is what holds the line. Still keep below-the-fold styles in
+  src/styles/deferred.css and behaviours in src/scripts/ (loaded after the
+  first paint by DeferredStyles/AfterLoad).
 - Image budgets (scripts/check-posters.mjs), AVIF: strip posters 40KB 1x /
   80KB 2x; case study heroes 60KB up to 1344w / 120KB at 2688w.
 - Content schema rules must fail the build, not warn (§3):
