@@ -47,8 +47,9 @@ test('every piece is a tile with a still, a recording, and its own page; Motion 
   for (const id of ids) {
     const tile = html.match(new RegExp(`<li [^>]*data-id="${id}"[^]*?</li>`))[0];
     assert.match(tile, new RegExp(`<a href="/motion/${id}/" aria-label="[^"]+"`), `${id}: no named link to its page`);
-    assert.match(tile, /poster="[^"]+\.avif"/, `${id}: no still`);
-    assert.match(tile, /data-src="[^"]+\.mp4"/, `${id}: no recording`);
+    assert.match(tile, /data-still="[^"]+\.avif"/, `${id}: no still`);
+    assert.match(tile, /data-video="[^"]+\.mp4"/, `${id}: no recording`);
+    assert.doesNotMatch(tile, /<video/, `${id}: a video element before it plays`);
     assert.doesNotMatch(tile, / src="[^"]+\.mp4"/, `${id}: the recording loads before it's due`);
     const own = await readFile(join(DIST, `motion/${id}/index.html`), 'utf8');
     assert.match(own, /<meta name="robots" content="noindex"/, `${id}: its page is indexed`);

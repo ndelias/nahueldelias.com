@@ -70,7 +70,11 @@ function start(globe: HTMLElement) {
 
   // Fill every slot on the grid. The first copy of each piece stays in the
   // tab order; repeats are only there to be looked at.
-  type Tile = { el: HTMLElement; video: HTMLVideoElement; u: number; v: number; a: number; k: number; w: number; h: number; box: number[]; playing: boolean; rate: number };
+  // `seen`, `op`, and `z` are what was last written, so a frame only writes
+  // what changed.
+  // `img` is the still; `video`, the recording, is made when the tile first
+  // plays (`src`), and laid over it the same way (`fit`).
+  type Tile = { el: HTMLElement; img: HTMLImageElement; video: HTMLVideoElement | null; src: string; fit: Partial<CSSStyleDeclaration>; u: number; v: number; a: number; k: number; w: number; h: number; box: number[]; playing: boolean; rate: number; seen?: boolean; op?: string; z?: string };
   const tiles: Tile[] = [];
   const boxOf = (el: HTMLElement) => (el.dataset.box ?? '0 0 1 1').split(' ').map(Number);
   const shapeOf = new Map<number, number>();
@@ -98,7 +102,7 @@ function start(globe: HTMLElement) {
     const box = boxOf(el);
     const a = shapeOf.get(n) ?? 4 / 3;
     const k = SIZES[(slot * 5 + row) % SIZES.length];
-    tiles.push({ el, video: el.querySelector('video')!, u: col + (row % 2) * 0.5, v: row, a, k, w: 0, h: 0, box, playing: false, rate: 1 });
+    tiles.push({ el, img: el.querySelector<HTMLImageElement>('.media')!, video: null, src: el.dataset.video!, fit: {}, u: col + (row % 2) * 0.5, v: row, a, k, w: 0, h: 0, box, playing: false, rate: 1 });
   });
 
   // The sphere's radius on screen, and a tile's size at the middle.
@@ -137,7 +141,7 @@ function start(globe: HTMLElement) {
       const at = room / 2 - mid * length;
       return length >= room ? Math.min(0, Math.max(room - length, at)) : at;
     };
-    const st = t.video.style;
+    const st: Partial<CSSStyleDeclaration> = (t.fit = {});
     st.width = `${vw.toFixed(1)}px`;
     st.height = `${vh.toFixed(1)}px`;
     st.left = `${place(t.w, vw, bx + bw / 2).toFixed(1)}px`;
@@ -157,6 +161,8 @@ function start(globe: HTMLElement) {
           `linear-gradient(to bottom, transparent, #000 ${top.toFixed(1)}px, #000 calc(100% - ${bottom.toFixed(1)}px), transparent)`
         : '';
     st.maskComposite = 'intersect';
+    Object.assign(t.img.style, st);
+    if (t.video) Object.assign(t.video.style, st);
   }
 
   const pitch = () => ({ x: size.r * STEP_X, y: size.r * STEP_Y });
@@ -222,7 +228,11 @@ function start(globe: HTMLElement) {
   // The shortest way round: an offset in [-n/2, n/2).
   const wrap = (d: number, n: number) => d - n * Math.floor(d / n + 0.5);
 
+  // Loops started this frame: one at most, so a dozen starting together
+  // (when the loops begin, or after a fling) don't land in one long frame.
+  let starts = 0;
   function place() {
+    starts = 0;
     const cx = size.w / 2;
     const cy = size.h / 2 + size.top;
     for (const t of tiles) {
@@ -233,7 +243,8 @@ function start(globe: HTMLElement) {
       const th = Math.tanh(d);
       const scale = sizeAt(d);
       if (scale < TINY) {
-        t.el.style.visibility = 'hidden';
+        if (t.seen !== false) t.el.style.visibility = 'hidden';
+        t.seen = false;
         pause(t);
         continue;
       }
@@ -241,13 +252,16 @@ function start(globe: HTMLElement) {
       const out = d ? (size.r * th) / d : size.r;
       const x = cx + dx * out - t.w / 2;
       const y = cy + dy * out - t.h / 2;
-      t.el.style.visibility = 'visible';
+      if (t.seen !== true) t.el.style.visibility = 'visible';
+      t.seen = true;
       t.el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${scale.toFixed(3)})`;
       // Washed out toward the rim, and faded in at the very edge.
       const wash = 0.35 + 0.65 * Math.min(1, scale / 0.3);
       const edge = Math.min(1, (scale - TINY) / TINY);
-      t.el.style.opacity = (wash * edge).toFixed(3);
-      t.el.style.zIndex = String(Math.round(scale * 100));
+      const op = (wash * edge).toFixed(2);
+      if (op !== t.op) t.el.style.opacity = t.op = op;
+      const z = String(Math.round(scale * 100));
+      if (z !== t.z) t.el.style.zIndex = t.z = z;
       // A picked tile is the only one playing, at full speed; let go, the
       // rest pick up again.
       if (picked) {
@@ -266,7 +280,7 @@ function start(globe: HTMLElement) {
     const rate = Math.round((SLOWEST + (1 - SLOWEST) * p * p * (3 - 2 * p)) * 20) / 20;
     if (rate !== t.rate) {
       t.rate = rate;
-      t.video.playbackRate = rate;
+      if (t.video) t.video.playbackRate = rate;
     }
   }
 
@@ -282,25 +296,45 @@ function start(globe: HTMLElement) {
     const [r, g, b] = ink.getImageData(0, 0, 1, 1).data;
     return `rgb(${r} ${g} ${b})`;
   }
+  // Reading a frame back off the GPU is slow on a slow phone, so samples
+  // wait their turn: one at a time, when the page is idle, never inside a
+  // frame of the globe.
+  const idle = (cb: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(cb, { timeout: 500 }) : setTimeout(cb, 16));
+  const samples: (() => void)[] = [];
+  function later(job: () => void) {
+    samples.push(job);
+    if (samples.length === 1) idle(drain);
+  }
+  function drain() {
+    samples.shift()?.();
+    if (samples.length) idle(drain);
+  }
   function paint(key: string, colour: string) {
     bgs.set(key, colour);
-    for (const t of tiles) if (t.video.dataset.src === key) t.el.style.setProperty('--bg', colour);
+    for (const t of tiles) if (t.src === key) t.el.style.setProperty('--bg', colour);
   }
   function sample() {
-    for (const key of new Set(tiles.map((t) => t.video.dataset.src!))) {
+    for (const key of new Set(tiles.map((t) => t.src))) {
       const still = new Image();
-      still.onload = () => !bgs.has(key) && paint(key, corner(still, still.naturalWidth));
-      still.src = tiles.find((t) => t.video.dataset.src === key)!.video.dataset.poster!;
+      still.onload = () => later(() => !bgs.has(key) && paint(key, corner(still, still.naturalWidth)));
+      still.src = tiles.find((t) => t.src === key)!.img.dataset.still!;
     }
   }
 
   function play(t: Tile, scale: number) {
     slow(t, scale);
-    if (t.playing) return;
+    if (t.playing || starts++ > 0) return;
     t.playing = true;
-    if (!t.video.src) {
-      t.video.src = t.video.dataset.src!;
-      t.video.addEventListener('loadeddata', () => paint(t.video.dataset.src!, corner(t.video, t.video.videoWidth)), { once: true });
+    if (!t.video) {
+      const v = (t.video = document.createElement('video'));
+      v.className = 'media';
+      v.muted = v.loop = v.playsInline = true;
+      v.setAttribute('aria-hidden', 'true');
+      Object.assign(v.style, t.fit);
+      v.src = t.src;
+      v.defaultPlaybackRate = v.playbackRate = t.rate;
+      v.addEventListener('loadeddata', () => later(() => paint(t.src, corner(v, v.videoWidth))), { once: true });
+      t.img.after(v);
     }
     // A refused play (the tab is in the background) is tried again on the
     // next frame it's due, rather than left marked as playing.
@@ -310,12 +344,12 @@ function start(globe: HTMLElement) {
   // have dropped their frames): start the ones that should be running.
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return;
-    for (const t of tiles) if (t.playing) t.video.play().catch(() => (t.playing = false));
+    for (const t of tiles) if (t.playing) t.video?.play().catch(() => (t.playing = false));
   });
   function pause(t: Tile) {
     if (!t.playing) return;
     t.playing = false;
-    t.video.pause();
+    t.video?.pause();
   }
 
   // Scrolling moves it: the way the wheel or the fingers go, like a page.
@@ -448,7 +482,7 @@ function start(globe: HTMLElement) {
   const rest = () =>
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
-        for (const t of tiles) if (!t.video.getAttribute('poster')) t.video.poster = t.video.dataset.poster!;
+        for (const t of tiles) if (!t.img.getAttribute('src')) t.img.src = t.img.dataset.still!;
         sample();
       }),
     );

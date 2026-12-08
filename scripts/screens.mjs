@@ -251,11 +251,11 @@ async function shoot(browser, origin, { viewport, colorScheme, view, next = 0, p
     );
     await page.setViewportSize({ width: viewport.width, height });
     await settle(page);
-    // /motion's globe places its tiles from its script, and paints round
-    // each still the colour read off its corner once the still has loaded.
+    // /motion's globe places its tiles from its script and gives each its
+    // still after load; the colour round each is read off it when idle.
     await page
       .waitForFunction(
-        () => !document.querySelector('[data-globe]') || [...document.querySelectorAll('[data-tile] video')].every((v) => v.closest('[data-tile]').style.transform),
+        () => !document.querySelector('[data-globe]') || [...document.querySelectorAll('[data-tile]')].every((t) => t.style.transform && t.querySelector('.media').getAttribute('src') && t.querySelector('.media').complete),
         null,
         { timeout: 15_000 },
       )
