@@ -3,7 +3,7 @@
 // each audited page, the median run's largest contentful paint, the element
 // it was, the four-part breakdown (time to first byte, resource load delay,
 // load time, render delay) and, for an image, the request that fed it.
-// A report, not a gate: lighthouserc.cjs holds LCP under 1.2s.
+// A report, not a gate: lighthouserc.cjs holds LCP under 1.5s.
 //
 //   node scripts/lcp-report.mjs [reportsDir]
 
