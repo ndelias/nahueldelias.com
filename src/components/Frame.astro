@@ -4,9 +4,14 @@
 // bottom-center (/work puts the strip's controls there).
 //
 // Nav items render only once they have somewhere to go, the same rule as
-// sections: no dead links. The name leads home (/, the About page). The
-// rest sits in a row: the theme switch, the pages, and Contact. Without JS
-// the theme switch doesn't render. The current page sits on a black pill
+// sections: no dead links. The ND mark and the name lead home (/, the
+// About page). The rest sits in a row: the theme switch, the pages, and
+// Contact. Without JS the theme switch doesn't render. On a phone the row
+// folds into a menu: the mark (the name is read, not shown) and a menu
+// button, which opens the links under the header, pushing the page down.
+// The button works from the first paint (Base.astro's head script handles
+// it, as it does the theme switch); without JS there's no button and the
+// links are simply shown. The current page sits on a black pill
 // (the ink; light in dark). Any other link, hovered, tips up like a block
 // to show the same pill. On
 // /work (`contact`), the bottom-right corner carries the resume (a new tab)
@@ -15,6 +20,7 @@
 import { getCollection } from 'astro:content';
 import Footer from './Footer.astro';
 import Icon from './Icon.astro';
+import Logo from './Logo.astro';
 import ThemeToggle from './ThemeToggle.astro';
 
 interface Props {
@@ -51,20 +57,25 @@ const bottom = Astro.slots.has('bottom-start') || Astro.slots.has('bottom-center
 ---
 <div class="frame">
   <header class="corner top mono">
-    <a class="name" href="/" aria-current={current('/')}>Nahuel D'Elias</a>
+    <a class="name" href="/" aria-current={current('/')}><Logo /><span class="word">Nahuel D'Elias</span></a>
     {Astro.slots.has('top-center') && <div class="center"><slot name="top-center" /></div>}
+    <button class="menu-button" type="button" aria-expanded="false" aria-controls="site-menu" aria-label="Menu" data-menu-button>
+      <span class="bars" aria-hidden="true"></span>
+    </button>
+    <div class="drawer" id="site-menu">
     <div class="end pills">
       <ThemeToggle />
       <nav class="pages" aria-label="Primary">
-        {NAV.map((item) => (
-          <a href={item.href} aria-current={current(item.href)}>
-            <span class="cube"><span class="face">{item.label}</span><span class="face down" aria-hidden="true">{item.label}</span></span>
+        {NAV.map((item, i) => (
+          <a href={item.href} aria-current={current(item.href)} style={`--i:${i}`}>
+            <span class="cube"><span class="face">{item.label}</span><span class="face down" aria-hidden="true">{item.label}</span></span><span class="go"><Icon name="arrow-right" /></span>
           </a>
         ))}
       </nav>
-      <a class="cta" href={CONTACT}>
-        <span class="cube"><span class="face">Contact</span><span class="face down" aria-hidden="true">Contact</span></span>
+      <a class="cta" href={CONTACT} style={`--i:${NAV.length}`}>
+        <span class="cube"><span class="face">Contact</span><span class="face down" aria-hidden="true">Contact</span></span><span class="go"><Icon name="arrow-up-right" /></span>
       </a>
+    </div>
     </div>
   </header>
 
@@ -133,6 +144,35 @@ const bottom = Astro.slots.has('bottom-start') || Astro.slots.has('bottom-center
   }
   .top {
     align-items: center;
+  }
+  .name {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    justify-self: start;
+  }
+  .name :global(.nd) {
+    flex: none;
+    width: auto;
+    height: 22px;
+  }
+  .name:hover {
+    text-decoration: none;
+  }
+  .name:hover .word {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  /* The menu is a phone thing; elsewhere the drawer is no box at all, so
+     the row sits in the header's grid as before. */
+  .menu-button {
+    display: none;
+  }
+  .drawer {
+    display: contents;
+  }
+  .go {
+    display: none;
   }
 
   /* The links: plain text, and the current page on a black pill (the ink,
@@ -234,8 +274,17 @@ const bottom = Astro.slots.has('bottom-start') || Astro.slots.has('bottom-center
       transform: none;
     }
   }
-  /* Reduced motion: the pill fades in over the label instead. */
+  /* Reduced motion: the pill fades in over the label instead, and the menu
+     opens at once. */
   @media (prefers-reduced-motion: reduce) {
+    .drawer,
+    .bars,
+    .bars::after,
+    .pages a,
+    .pages a::after,
+    .cta {
+      transition: none !important;
+    }
     .face {
       transform: none !important;
       transition: none;
@@ -250,36 +299,206 @@ const bottom = Astro.slots.has('bottom-start') || Astro.slots.has('bottom-center
     }
   }
 
-  /* Phone: two-row header in the flow (name + toggle, then nav), 44px targets. */
+  /* Phone: the header in the flow, the mark (and the page's own control, if
+     any) beside a menu button, 44px targets. The links fold into a drawer
+     under it that opens by growing its row, so the page is pushed down. */
   @media (max-width: 639.98px) {
     .corner {
       position: static;
       padding: var(--frame-inset-block) var(--frame-inset) 0;
     }
     .top {
-      grid-template-columns: minmax(0, 1fr) auto;
-      grid-template-areas: 'name view' 'pills pills';
-      align-items: start;
-      row-gap: var(--space-8);
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      grid-template-areas: 'name view menu' 'pills pills pills';
+      align-items: center;
+      column-gap: var(--space-8);
     }
     .name {
       grid-area: name;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
       min-height: 44px;
+    }
+    .name .word {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .name :global(.nd) {
+      height: 26px;
     }
     .top .center {
       grid-area: view;
       justify-self: end;
     }
-    .pills {
+    :global(.js) .menu-button {
+      grid-area: menu;
+      display: grid;
+      place-items: center;
+      width: 44px;
+      height: 44px;
+      margin-right: -10px;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--ink);
+      cursor: pointer;
+    }
+    .menu-button:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+      border-radius: 22px;
+    }
+    /* Two bars that cross into an x when it's open. */
+    .bars,
+    .bars::after {
+      display: block;
+      width: 20px;
+      height: 2px;
+      border-radius: 1px;
+      background: currentColor;
+      transition: transform 420ms cubic-bezier(0.2, 0.7, 0.2, 1);
+    }
+    .bars {
+      transform: translateY(-4px);
+    }
+    .bars::after {
+      content: '';
+      transform: translateY(6px);
+    }
+    [data-open] .bars {
+      transform: rotate(45deg);
+    }
+    [data-open] .bars::after {
+      transform: rotate(-90deg);
+    }
+    .drawer {
       grid-area: pills;
-      justify-self: start;
-      font-size: 14px;
+      display: grid;
+      grid-template-rows: 1fr;
+    }
+    :global(.js) .drawer {
+      grid-template-rows: 0fr;
+      visibility: hidden;
+      transition:
+        grid-template-rows 520ms cubic-bezier(0.2, 0.7, 0.2, 1),
+        visibility 0s 520ms;
+    }
+    :global(.js) [data-open] .drawer {
+      grid-template-rows: 1fr;
+      visibility: visible;
+      transition: grid-template-rows 520ms cubic-bezier(0.2, 0.7, 0.2, 1);
+    }
+    /* Open, the pages are full-width rows on hairlines under one thick
+       rule: a mono number, the name, an arrow. The current page gets a
+       yellow bar down its left edge. Flat: no rolling
+       pill on a phone. As it opens, the rows rise in one after another and
+       the bar grows down. */
+    .pills {
+      grid-column: auto;
+      justify-self: stretch;
+      min-height: 0;
+      overflow: hidden;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0;
+      margin-inline: calc(-1 * var(--frame-inset));
+      padding: var(--space-8) 0;
+      font-size: 28px;
+      letter-spacing: -0.02em;
+      counter-reset: item;
+    }
+    .pages {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0;
+      height: auto;
+      border-top: 3px solid var(--ink);
+    }
+    .pages a,
+    .cta,
+    .pages a[aria-current] {
+      position: relative;
+      align-items: center;
+      gap: var(--space-16);
+      height: 68px;
+      padding: 0 var(--frame-inset);
+      border: 0;
+      border-bottom: 1px solid var(--line);
+      border-radius: 0;
+      background: none;
+      color: var(--ink);
+      font-weight: 500;
+    }
+    .pages a::before,
+    .cta::before {
+      counter-increment: item;
+      content: '0' counter(item);
+      width: 22px;
+      font: 400 12px var(--font-mono);
+      letter-spacing: var(--tracking-mono);
+      color: var(--muted);
+    }
+    .pages a[aria-current]::before {
+      color: var(--ink);
+    }
+    .pages a[aria-current]::after {
+      content: '';
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 6px;
+      background: var(--yellow);
+      transform-origin: 50% 0;
+    }
+    .down {
+      display: none;
     }
     .face {
-      padding: 0 11px;
+      transform: none !important;
+      justify-content: flex-start;
+      padding: 0;
+      border-radius: 0;
+    }
+    .go {
+      display: flex;
+      margin-left: auto;
+      color: var(--muted);
+    }
+    .go :global(svg) {
+      width: 18px;
+      height: 18px;
+      stroke-width: 1.5;
+    }
+    .pills a:is(:hover, :focus-visible) .go {
+      color: var(--ink);
+    }
+    .pills :global(.theme-toggle) {
+      order: 3;
+      align-self: flex-start;
+      margin-left: calc(var(--frame-inset) - 12px);
+    }
+    :global(.js) :is(.pages a, .cta) {
+      opacity: 0;
+      transform: translateY(-8px);
+      transition:
+        opacity 200ms,
+        transform 200ms var(--ease);
+    }
+    :global(.js) .pages a[aria-current]::after {
+      transform: scaleY(0);
+      transition: transform 200ms var(--ease);
+    }
+    :global(.js) [data-open] :is(.pages a, .cta) {
+      opacity: 1;
+      transform: none;
+      transition:
+        opacity 360ms calc(var(--i) * 50ms + 80ms),
+        transform 520ms var(--ease) calc(var(--i) * 50ms + 80ms);
+    }
+    :global(.js) [data-open] .pages a[aria-current]::after {
+      transform: none;
+      transition: transform 480ms var(--ease) calc(var(--i) * 50ms + 260ms);
     }
     /* Positioned, so it paints over the page's own positioned layers (the
        homepage strip's fade). */

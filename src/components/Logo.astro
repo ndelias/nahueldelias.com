@@ -1,0 +1,18 @@
+---
+// The ND mark. A heavy N and D share a stroke: the N's right-hand bar is
+// the D's straight side, and the N's diagonal runs into the D's foot. Built
+// from Bauhaus parts, a bar, a diagonal and a half circle with square ends,
+// in the ink alone (light in dark). Decorative: whatever it sits in carries
+// the name.
+//
+// On a 136 x 100 box, drawn as one 22-wide stroke (centres inset 11). The
+// box trims the miters where the diagonal meets the bars, so the N's top
+// and bottom are flat.
+interface Props {
+  class?: string;
+}
+const { class: className } = Astro.props;
+---
+<svg class:list={['nd', className]} viewBox="0 0 136 100" aria-hidden="true" focusable="false">
+  <path d="M11 100V11L75 89V0M75 11h11a39 39 0 0 1 0 78H75" fill="none" stroke="currentColor" stroke-width="22" stroke-miterlimit="4" />
+</svg>
