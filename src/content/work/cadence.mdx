@@ -1,0 +1,99 @@
+---
+# Copy drafted in Nahuel's voice and approved piece by piece
+# (docs/cadence/draft.md), from the game's repo (ndelias/puzzle-game, PRs
+# #1 to #5) and his account of the playtest. Media captured from the game
+# running locally: the cover is its daily tile, the recording and stills
+# are today's real daily, round 1, in real time.
+title: 'Cadence'
+tagline: 'A daily memory game. Watch the pattern, finish before your coffee cools.'
+short: 'daily memory game'
+weight: 2
+status: shipped
+role: 'Solo: design, engineering, and playtesting'
+dates:
+  start: 2026-12
+stack: ['React', 'TypeScript', 'Vite', 'Vercel']
+links:
+  live: 'https://cadence-game-eight.vercel.app'
+decision:
+  intro: 'A daily game has to fit into someone''s day. If it takes more than five to ten minutes, or can''t be won, people click away.'
+  chose: 'Make the daily short and winnable. I tested each change on its own, across about 60 games with 10 testers, and kept what won more games. The daily went from 4×4 to 3×3, shapes stay up longer at the start, and placing one takes two taps instead of three.'
+  rejected: 'The harder daily I built first. Players who failed it dropped to Easy, a 3×3 grid, and won about 70% of the games there.'
+  cost: 'Less of a challenge for people who want one. Hard and Expert are still there as optional puzzles, and they don''t touch the streak.'
+hero:
+  src: ../../assets/work/cadence/still.webp
+  alt: 'Cadence''s daily on a 3×3 grid. A yellow triangle lights up in the middle square while the player watches the pattern, with the panel of every shape in every colour below.'
+  video: /media/cadence/reel.mp4
+  duration: '0:14'
+  caption: 'A daily, round one, watched and then repeated'
+cover:
+  src: ../../assets/work/cadence/cover.webp
+  alt: 'Cadence''s daily tile on black. The name, a 3×3 grid with a circle, a triangle, and a square, and the line Watch the pattern. Repeat it.'
+poster:
+  src: ../../assets/work/cadence/poster.webp
+still: ../../assets/work/cadence/still.webp
+video: /media/cadence/reel.mp4
+phones:
+  - { src: ../../assets/work/cadence/phones/01-home.webp, alt: 'Cadence''s home on a phone. The orange daily tile with today''s date, a button to play today''s puzzle, and tiles for Easy, Medium, Hard, and Expert below.', caption: 'Home, the daily and four levels to play more' }
+  - { src: ../../assets/work/cadence/phones/02-help.webp, alt: 'The menu under the question mark, with How to play, Tips & tricks, and a short list of what''s coming later.', caption: 'The question mark, help and what''s coming' }
+  - { src: ../../assets/work/cadence/phones/03-how-to-play.webp, alt: 'The How to play sheet, five numbered lines and a button to watch a demo.', caption: 'How to play, in five lines' }
+  - { src: ../../assets/work/cadence/phones/04-round-cleared.webp, alt: 'Round 4 of 5 cleared. The empty 3×3 grid, a smiling character saying Nice one, 2 more next, and a Next round button.', caption: 'A round cleared, and a nudge for the next' }
+  - { src: ../../assets/work/cadence/phones/05-results.webp, alt: 'The end of the daily. You did it, all 5 rounds and 12 symbols in a row, the played and streak counts, and every round marked cleared.', caption: 'The end of the daily, every round at a glance' }
+  - { src: ../../assets/work/cadence/phones/06-stats.webp, alt: 'The Statistics sheet with games played, the current streak, the best streak, and the best run on each level.', caption: 'Statistics, streaks and best runs' }
+comparisons:
+  - title: 'The daily'
+    frame: phone
+    why: 'The daily started on a 4×4 grid with three lives. Players who failed it dropped to Easy and won about 70% of the games there, and many ran out of lives around the third round. Now it''s 3×3 with four lives.'
+    before: { src: ../../assets/work/cadence/changes/grid-before.webp, alt: 'An early build. The daily on a 4×4 grid with a blue square lit in the corner and three lives below.', label: 'Dec 4' }
+    now: { src: ../../assets/work/cadence/changes/grid-now.webp, alt: 'Today. The daily on a 3×3 grid with a red square lit in the corner and four lives below.', label: 'Dec 7' }
+  - title: 'Placing a symbol'
+    frame: phone
+    why: 'It took three taps, the square, then the shape, then the colour. One panel with every shape in every colour made it two, and that won about 5% more games.'
+    before: { src: ../../assets/work/cadence/changes/taps-before.webp, alt: 'An early build. A square picked and a shape chosen, with the row of colours waiting for the third tap.', label: 'Dec 4' }
+    now: { src: ../../assets/work/cadence/changes/taps-now.webp, alt: 'Today. A square picked, and one panel of every shape in every colour, so the next tap places the symbol.', label: 'Dec 7' }
+  - title: 'Home'
+    frame: phone
+    why: 'Testers wanted less to read, so the rules moved behind the question mark. Flat tiles, mono type, and shapes drawn as small characters gave Cadence its own look, and testers found it kinder and friendlier.'
+    before: { src: ../../assets/work/cadence/changes/home-before.webp, alt: 'An early build. A yellow daily card, a mascot saying Good afternoon, and the rules written out in full on the home page.', label: 'Dec 4' }
+    now: { src: ../../assets/work/cadence/changes/home-now.webp, alt: 'Today. The orange daily tile with its grid, one button to play, and the four levels as colour tiles.', label: 'Dec 7' }
+order: 3
+---
+import BodySection from '../../components/BodySection.astro';
+import Comparisons from '../../components/Comparisons.astro';
+import MobileDesign from '../../components/MobileDesign.astro';
+
+<BodySection label="Why I built it" heading="A game shows how people react to UI.">
+  I built Cadence to see how people react to UI. A game is the fastest way I know to find out. The most successful games are simple, easy to understand, and winnable, so when players get stuck or quit, it's usually the design.
+</BodySection>
+
+<BodySection label="How it plays" heading="Watch, then repeat.">
+  Symbols light up on a grid, one at a time. You repeat them in order. Tap the square, then the symbol. Get a round right and the pattern grows by two. You have four lives and one hint. Everyone gets the same daily puzzle, and optional games on Easy, Medium, Hard, and Expert don't touch your streak.
+</BodySection>
+
+<BodySection label="Testing" heading="Ten people, about 60 games.">
+  I sent Cadence to about 10 people and changed one thing at a time, keeping whatever won more games. Players who failed the daily, then on a 4×4 grid, dropped to Easy and won about 70% of the games there. So the daily became 3×3, and every other level got smaller too.
+
+  Showing each shape longer in the first rounds won about 10% more games. Placing a shape used to take three taps, the square, then the shape, then the colour. One panel with every shape in every colour made it two taps, and that won about 5% more. Testers also wanted less to read, so I cut most of the text.
+
+  Lives came last. Many players ran out around the third round, and one told me, "If I had one more life, I think I could have passed it." So I went from three lives to four, and more games were won. Connections, from NYT Games, gives you four mistakes too.
+</BodySection>
+
+<Comparisons label="Before and after" intro="An early build and the game today, at the same moments." />
+
+<BodySection label="Design" heading="Simple like NYT Games, with its own identity.">
+  I took inspiration from NYT Games, where every game is simple and easy to pick up. Cadence keeps that simplicity, with a design identity of its own. A black page, flat colour tiles, mono type, and the game's shapes drawn as small characters that blink, wink, and glance. The characters made it feel kinder and friendlier to testers.
+</BodySection>
+
+<MobileDesign label="Screens" intro="The game on a phone, from home to the end of a daily. Click any screen to see it full size." />
+
+<BodySection label="Under the hood" heading="The same puzzle for everyone, with no server.">
+  Every daily is built from the date. The game turns today's date into a number, and that number picks the symbols and the squares. So everyone who plays on the same day gets the same puzzle, and there's no server to run. Your streak and stats stay in your browser.
+
+  The rules live apart from the screens, in one small piece of code that decides what happens at each step: watching, repeating, a mistake, a round won, the game won or lost. The screens only pass it taps. Every setting, from grid size to how long a shape stays up, is one number in one file, so during testing each change was a one-line edit. 20 tests check the rules on every change.
+</BodySection>
+
+<BodySection label="What's next" heading="What's next.">
+  Next is storage. Today everything lives in the player's browser. A database with a table of players would let people keep their streak across devices, and let me see how play changes over weeks, including whether people who play every day get better at it.
+
+  After that, a library of four or five games. Each one goes through the same loop as Cadence. Playtest it, change one thing at a time, keep what wins more games, and then put it in front of more people.
+</BodySection>
