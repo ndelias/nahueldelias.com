@@ -5,6 +5,7 @@ import mono400 from '../assets/fonts/dm-mono-latin-400-normal.woff2?url';
 import sans400 from '../assets/fonts/instrument-sans-latin-400-normal.woff2?url';
 import sans500 from '../assets/fonts/instrument-sans-latin-500-normal.woff2?url';
 import faviconSvg from '../assets/favicon.svg?raw';
+import Intro from '../components/Intro.astro';
 
 const FACES = { 'sans-400': sans400, 'sans-500': sans500, 'mono-400': mono400 };
 export type Face = keyof typeof FACES;
@@ -33,7 +34,7 @@ const favicon = `data:image/svg+xml,${faviconSvg.trim().replace(/"/g, "'").repla
 // statements, so there it adds them as type="module". The build writes the
 // script without that: it's in every page's HTML.
 const dev = import.meta.env.DEV ? 's.type="module";' : '';
-const head = `var d=document.documentElement;d.classList.add("js");try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")d.dataset.theme=t}catch(e){}var q=[],p=0;function g(){if(!p){p=1;setTimeout(function(){q.forEach(function(f){f()});q=null},0)}}window.afterPaint=function(f){q?q.push(f):setTimeout(f,0)};window.afterLoad=function(u){afterPaint(function(){if(!document.querySelector('script[src="'+u+'"]')){var s=document.createElement("script");${dev}s.src=u;document.head.append(s)}})};try{new PerformanceObserver(function(){requestAnimationFrame(g)}).observe({type:"largest-contentful-paint",buffered:true})}catch(e){}addEventListener("load",function(){setTimeout(g,1000)});function o(){return d.dataset.theme==="dark"?"light":"dark"}function L(){document.querySelectorAll("[data-theme-toggle]").forEach(function(b){b.setAttribute("aria-label","Switch to "+o()+" theme")})}addEventListener("DOMContentLoaded",L);addEventListener("click",function(e){if(!e.target.closest("[data-theme-toggle]"))return;var n=o();d.dataset.theme=n;try{localStorage.setItem("theme",n)}catch(e){}L()})`;
+const head = `var d=document.documentElement;d.classList.add("js");try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")d.dataset.theme=t}catch(e){}var q=[],p=0;function g(){if(!p){p=1;setTimeout(function(){q.forEach(function(f){f()});q=null},0)}}window.afterPaint=function(f){q?q.push(f):setTimeout(f,0)};window.afterLoad=function(u){afterPaint(function(){if(!document.querySelector('script[src="'+u+'"]')){var s=document.createElement("script");${dev}s.src=u;document.head.append(s)}})};try{new PerformanceObserver(function(){requestAnimationFrame(g)}).observe({type:"largest-contentful-paint",buffered:true})}catch(e){}addEventListener("load",function(){setTimeout(g,1000)});function o(){return d.dataset.theme==="dark"?"light":"dark"}function L(){document.querySelectorAll("[data-theme-toggle]").forEach(function(b){b.setAttribute("aria-label","Switch to "+o()+" theme")})}addEventListener("DOMContentLoaded",L);addEventListener("click",function(e){if(!e.target.closest("[data-theme-toggle]"))return;var n=o();d.dataset.theme=n;try{localStorage.setItem("theme",n)}catch(e){}L()});function M(b,v){b.setAttribute("aria-expanded",v);b.closest("header").toggleAttribute("data-open",v)}addEventListener("click",function(e){var b=e.target.closest("[data-menu-button]");if(b)M(b,b.getAttribute("aria-expanded")!=="true")});addEventListener("keydown",function(e){var b=e.key==="Escape"&&document.querySelector('[data-menu-button][aria-expanded="true"]');if(b){M(b,false);b.focus()}});try{if(!sessionStorage.getItem("nd")){sessionStorage.setItem("nd",1);if(!navigator.webdriver&&!/Lighthouse/.test(navigator.userAgent)&&!matchMedia("(prefers-reduced-motion: reduce)").matches){d.classList.add("intro");var S=function(){if(d.classList.contains("intro"))d.classList.add("intro-skip")};["pointerdown","keydown","wheel"].forEach(function(t){addEventListener(t,S,{once:true})});addEventListener("animationend",function(e){if(e.animationName==="nd-lift")d.classList.remove("intro","intro-skip")})}}}catch(e){}`;
 ---
 <!doctype html>
 <html lang="en">
@@ -46,7 +47,12 @@ const head = `var d=document.documentElement;d.classList.add("js");try{var t=loc
         entry), or a second after load where that isn't reported, and
         afterLoad(src): add that script then, once. It also runs the theme
         switch (ThemeToggle): one click listener on the document, and the
-        button's label kept to the theme it switches to. Below-the-
+        button's label kept to the theme it switches to. And the phone menu
+        (Frame): its button opens and closes the drawer, and Esc closes it
+        and hands focus back to the button. And the intro (Intro): on the
+        first page of a visit, unless motion is reduced or the browser is
+        automated, `intro` on <html> shows it; a tap, key, or wheel lifts
+        it early, and the class comes off when it's gone. Below-the-
         fold styles and behaviours load through it (DeferredStyles,
         AfterLoad), so nothing they fetch is on the way to the first paint.
         Must stay tiny and inline. */}
@@ -67,6 +73,7 @@ const head = `var d=document.documentElement;d.classList.add("js");try{var t=loc
     <slot name="head" />
   </head>
   <body>
+    <Intro />
     <slot />
   </body>
 </html>

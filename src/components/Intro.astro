@@ -1,0 +1,117 @@
+---
+// The intro: the ND mark, turned on its side, is a face (the N's bar the
+// brow, its diagonal the nose, the D's bowl an open mouth). Over the page,
+// on a screen of the background, it draws itself, opens an eye on the N,
+// winks with a tilt of the head, then turns upright into ND, and the screen
+// lifts away. About 3s.
+//
+// Only on the first page of a visit, and never with reduced motion: Base's
+// head script decides before first paint and puts `intro` on <html>,
+// without which this stays display:none. The page loads and paints
+// underneath the whole time; nothing waits on it. A tap, key, or wheel
+// lifts it at once, and when it's gone the class comes off. Automated
+// browsers (the screens, the dist tests, Lighthouse) don't get it, so
+// they see the page itself. Decorative: hidden from assistive tech.
+//
+// The mark's shape is Logo.astro's, clipped to its box so the miters
+// stay trimmed as it turns.
+---
+<div class="nd-intro" aria-hidden="true">
+  <svg viewBox="0 0 136 100">
+    <clipPath id="nd-intro-clip"><rect width="136" height="100" /></clipPath>
+    <g class="nd-turn">
+      <path class="nd-line" clip-path="url(#nd-intro-clip)" pathLength="100" d="M11 100V11L75 89V0M75 11h11a39 39 0 0 1 0 78H75" fill="none" stroke="currentColor" stroke-width="22" />
+      <g class="nd-eye"><circle cx="11" cy="85" r="8.5" fill="var(--bg)" /><circle cx="12.5" cy="82.5" r="4" fill="currentColor" /></g>
+    </g>
+  </svg>
+</div>
+
+<style is:global>
+  .nd-intro {
+    display: none;
+  }
+  .intro .nd-intro {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: grid;
+    place-items: center;
+    background: var(--bg);
+    color: var(--ink);
+    animation: nd-lift 630ms var(--ease) 2460ms both;
+  }
+  /* Skipped: lift now. */
+  .intro-skip .nd-intro {
+    animation: nd-lift 360ms var(--ease) both;
+  }
+  .nd-intro svg {
+    width: 168px;
+    height: auto;
+    overflow: visible;
+  }
+  /* The mark sits a quarter turn round (the face), tips back as it winks,
+     then springs upright. Rotations are about the box's centre. */
+  .nd-turn {
+    transform-origin: 68px 50px;
+    animation: nd-turn 2340ms both;
+  }
+  .nd-line {
+    stroke-dasharray: 100;
+    animation: nd-draw 780ms var(--ease) both;
+  }
+  /* In the mark's own (unturned) frame, so on screen its scaleX is the
+     eyelid closing top to bottom. */
+  .nd-eye {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: nd-eye 1020ms 720ms both;
+  }
+  @keyframes nd-draw {
+    from {
+      stroke-dashoffset: 100;
+    }
+  }
+  @keyframes nd-turn {
+    0%,
+    50% {
+      transform: rotate(90deg);
+      animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    57.7% {
+      transform: rotate(80deg);
+    }
+    64.1% {
+      transform: rotate(80deg);
+      animation-timing-function: cubic-bezier(0.34, 1.45, 0.5, 1);
+    }
+    100% {
+      transform: none;
+    }
+  }
+  @keyframes nd-eye {
+    0% {
+      transform: scale(0, 1);
+    }
+    20.6%,
+    50% {
+      transform: none;
+    }
+    58.8% {
+      transform: scale(0.1, 1);
+    }
+    70.6%,
+    76.5% {
+      transform: none;
+    }
+    98.5%,
+    100% {
+      transform: scale(0);
+    }
+  }
+  @keyframes nd-lift {
+    to {
+      transform: translateY(-100%);
+      visibility: hidden;
+    }
+  }
+</style>

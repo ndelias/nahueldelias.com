@@ -47,6 +47,12 @@ read as evidence of craft, performance sense and taste.
   The reference mock uses the system fallback; don't copy that.
 - Respect prefers-reduced-motion everywhere. Visible focus states everywhere.
 - No preloaders, no page transitions that delay content, no autoplaying sound.
+  One exception, Nahuel's call (2026-12-08): the ND intro (Intro.astro), a
+  ~3s full-screen animation of the mark. It plays once per visit (first
+  page, sessionStorage), never with reduced motion or in automated
+  browsers, is skipped by any tap, key, or wheel, and covers the page
+  without delaying it: the page loads and paints underneath. Keep it that
+  way; don't add others.
 - Ask before adding any dependency. Say what it's for and what it costs in KB.
 - The sitemap (when added) excludes /_tokens and any fixture entries.
 
@@ -54,6 +60,8 @@ read as evidence of craft, performance sense and taste.
 bg #F2F1ED / #161513 · surface #E8E6E0 / #211F1C · line #D3D0C8 / #34312C
 muted #67645E / #9A968E · ink #1B1A18 / #EDEBE6 · accent #2447F0 / #7D93FF
 Accent is only for links, focus rings and the Concept badge.
+The ND mark is ink only. --yellow (#F6C800, both themes) marks the current
+page in the phone menu, a block of colour, never text.
 Easing for page motion: cubic-bezier(0.2, 0.7, 0.2, 1). The homepage
 constellation moves on springs instead (src/lib/orbit.ts).
 
