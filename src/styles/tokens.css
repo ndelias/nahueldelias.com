@@ -35,7 +35,8 @@
      switch's blocks and About's duotones, bars, and shapes. Blocks, shapes
      and pixels of colour, never text. */
   --yellow: #F6C800;
-  --art-red: light-dark(#d4452c, #e2563c);
+  /* White text reads on the light red at AA (4.6:1), for the Work pill. */
+  --art-red: light-dark(#d0432a, #e2563c);
   --art-blue: light-dark(#1f4c9e, #3a68c4);
 
   /* Type. Instrument Sans for reading, DM Mono for all metadata. Sizes in rem

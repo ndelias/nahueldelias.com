@@ -1,6 +1,7 @@
 ---
 // The site footer, on every page but / and /about (which close on Get
-// in touch): one line inviting work, a round button that writes to Nahuel,
+// in touch): one line inviting work (it breaks into pixels at the pointer,
+// src/scripts/footer.ts), a round button that writes to Nahuel,
 // then where else to find him and the site's pages. Always below the fold,
 // so its styles are in src/styles/deferred.css, and it brings that
 // stylesheet's loader with it (DeferredStyles): only its markup is in the
@@ -8,8 +9,10 @@
 // A page that already loads it in its head (case studies) says so
 // (`deferred`), so the loader isn't in its HTML twice.
 import { LINKS, RESUME } from '../lib/home';
+import AfterLoad from './AfterLoad.astro';
 import DeferredStyles from './DeferredStyles.astro';
 import Icon from './Icon.astro';
+import behaviour from '../scripts/footer.ts?worker&url';
 
 interface Props {
   /** The site's pages, as the frame's nav lists them. */
@@ -22,7 +25,7 @@ const email = LINKS.find((l) => l.href.startsWith('mailto:'))!.href;
 ---
 {!deferred && <DeferredStyles />}
 <footer class="site-foot container">
-  <a class="say" href={email}>Let's build something.<span class="go"><Icon name="arrow-up-right" label="Email" /></span></a>
+  <a class="say" href={email}><span class="pxt" data-pxt data-pxt-clone data-pxt-cycle><span class="txt">Let's build something.</span></span><span class="go"><Icon name="arrow-up-right" label="Email" /></span></a>
   <div class="cols">
     <div>
       <p class="mono muted">Elsewhere</p>
@@ -37,3 +40,4 @@ const email = LINKS.find((l) => l.href.startsWith('mailto:'))!.href;
     </div>
   </div>
 </footer>
+<AfterLoad src={behaviour} />

@@ -1,72 +1,9 @@
 ---
-// The pixel effect for words and marks (About's name, "Get in touch", the
-// ND on Works): two copies over the thing itself, one in big pale pixels
-// and one in small pixels of --tone, shown in a circle at the pointer
-// while the thing gives way there. Include once on a page that uses it.
-//
-// Markup: an element with data-pxt holding the real thing as .txt and two
-// aria-hidden copies, .ghost.a and .ghost.b. The pointer is tracked by
-// src/scripts/pixel-text.ts (after the first paint); with data-pxt-cycle
-// the colour moves on to the next Bauhaus primary on each visit.
-//
-// Until the pointer first comes (.armed), the thing is plain and the
-// copies hidden. A mask, even one that shows nothing, doesn't keep text out
-// of the largest paint; on /about a filtered copy counted as the name and
-// painted up to half a second late.
+// The pixel effect's filters and styles (src/scripts/pixel-text.ts, their
+// one source), in the page from the first paint: for pages whose pixel
+// copies are in the HTML (Works' ND and About's name, and Get in touch on
+// both), which must be hidden until the pointer comes. Include once.
+import { PIXEL_CSS, PIXEL_DEFS } from '../scripts/pixel-text';
 ---
-<svg class="px-defs" aria-hidden="true" focusable="false">
-  {/* A dot sampled per cell, grown to fill it: 16px cells, then 8px. */}
-  <filter id="px-a" x="0" y="0" width="100%" height="100%"><feFlood x="7" y="7" width="2" height="2" /><feComposite width="16" height="16" /><feTile result="t" /><feComposite in="SourceGraphic" in2="t" operator="in" /><feMorphology operator="dilate" radius="7" /></filter>
-  <filter id="px-b" x="0" y="0" width="100%" height="100%"><feFlood x="3" y="3" width="2" height="2" /><feComposite width="8" height="8" /><feTile result="t" /><feComposite in="SourceGraphic" in2="t" operator="in" /><feMorphology operator="dilate" radius="3" /></filter>
-</svg>
-
-<style is:global>
-  @property --r {
-    syntax: '<length>';
-    inherits: true;
-    initial-value: 0px;
-  }
-  .px-defs {
-    position: absolute;
-    width: 0;
-    height: 0;
-  }
-  [data-pxt] {
-    --r: 0px;
-    position: relative;
-  }
-  [data-pxt].hot {
-    --r: 200px;
-  }
-  [data-pxt] :is(.txt, .ghost) {
-    transition: --r 200ms var(--ease);
-  }
-  [data-pxt].armed .txt {
-    -webkit-mask: radial-gradient(circle var(--r) at var(--x, 50%) var(--y, 50%), transparent 45%, #000 85%);
-    mask: radial-gradient(circle var(--r) at var(--x, 50%) var(--y, 50%), transparent 45%, #000 85%);
-  }
-  [data-pxt]:not(.armed) .ghost {
-    visibility: hidden;
-  }
-  [data-pxt] .ghost {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    user-select: none;
-    -webkit-mask: radial-gradient(circle var(--r) at var(--x, 50%) var(--y, 50%), #000 55%, transparent 100%);
-    mask: radial-gradient(circle var(--r) at var(--x, 50%) var(--y, 50%), #000 55%, transparent 100%);
-  }
-  [data-pxt] .ghost.a {
-    color: color-mix(in srgb, var(--tone, var(--art-red)) 35%, var(--bg));
-    filter: url(#px-a);
-  }
-  [data-pxt] .ghost.b {
-    color: var(--tone, var(--art-red));
-    filter: url(#px-b);
-  }
-  @media (prefers-reduced-motion: reduce) {
-    [data-pxt] :is(.txt, .ghost) {
-      transition: none;
-    }
-  }
-</style>
+<Fragment set:html={PIXEL_DEFS} />
+<style is:inline set:html={PIXEL_CSS}></style>
