@@ -1,5 +1,5 @@
 // /about, in Chrome against the shipped build (dist/): Nahuel's name, his
-// photos, the line and three numbers, then about him, where to start
+// photos, the line over three bars of colour, then about him, where to start
 // (vers1ons and Vera), how he thinks about product, experience, education,
 // and Get in touch. Readable without JS; the photos change on a click, at
 // once under reduced motion. It closes on its own links: no site footer.
@@ -43,7 +43,7 @@ test('without JS: the name, the first photo, and every section read plainly; Get
       const on = document.querySelector('[data-portrait] .shot.on');
       return on && getComputedStyle(on).opacity === '1' && on.checkVisibility();
     })(),
-    stats: document.querySelectorAll('.ab .stats li').length,
+    bars: document.querySelectorAll('.ab .bars i').length,
     sections: [...document.querySelectorAll('.ab h2')].map((h) => h.textContent.trim()),
     start: [...document.querySelectorAll('.ab .pick')].map((a) => [a.querySelector('.t').textContent.trim(), a.getAttribute('href')]),
     steps: document.querySelectorAll('.ab .steps > li').length,
@@ -54,7 +54,7 @@ test('without JS: the name, the first photo, and every section read plainly; Get
     h1: "Nahuel D'Elias",
     held: 4,
     photo: true,
-    stats: 3,
+    bars: 3,
     sections: ['About me', 'Start with', 'How I think about product', 'Experience', 'Education'],
     start: [
       ['vers1ons', '/work/vers1ons/'],
@@ -87,7 +87,7 @@ test('the name in pixels: hidden until the pointer first comes (out of the large
   const box = await page.locator('h1.name').boundingBox();
   await page.mouse.move(box.x + box.width / 3, box.y + box.height / 2);
   assert.deepEqual(await ghosts(), ['visible', 'visible']);
-  await page.waitForFunction(() => parseFloat(getComputedStyle(document.querySelector('h1.name')).getPropertyValue('--r')) > 100);
+  await page.waitForFunction(() => parseFloat(getComputedStyle(document.querySelector('h1.name')).getPropertyValue('--px-r')) > 100);
   await ctx.close();
 });
 

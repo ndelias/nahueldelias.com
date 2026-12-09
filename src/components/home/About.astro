@@ -2,13 +2,14 @@
 // The About page (/about), chosen in the design lab on 2026-12-08 (round 6,
 // src/lab/home/v2/About.astro), after a designer's site Nahuel saved
 // (.claude/inspiration/about-reference-2026-12-08.*). About him, not all of
-// the work: his name huge beside his photos, a line and his numbers, then
+// the work: his name huge beside his photos, a line over three bars of
+// colour, then
 // rows (a label left, the content right): about me, two projects to start
 // with, how he thinks about product, experience, and education, closing on
 // a big "Get in touch".
 //
 // In the site's Bauhaus colours (--art-red, --art-blue, --yellow): his
-// photos as duotones, blocks behind them, bars over the numbers, a shape
+// photos as duotones, blocks behind them, the three bars, a shape
 // on each label. Blocks, shapes, and pixels, never text.
 //
 // Behaviour: the photos take turns in the frame, each change breaking into
@@ -20,8 +21,9 @@
 // the blue duotone; the photo shows through at the pointer. Each step of
 // how he thinks opens on a push-down. Still under reduced motion.
 //
-// The words are his (lib/home.ts and the homepage's saved text).
-import Icon from '../Icon.astro';
+// The words are his (lib/home.ts).
+import PixelDefs from '../PixelDefs.astro';
+import Close from './Close.astro';
 import { Image, getImage } from 'astro:assets';
 import photo from '../../assets/about/photo.webp';
 import flag from '../../assets/about/gallery/flag.jpg';
@@ -29,9 +31,7 @@ import hills from '../../assets/about/gallery/hills.jpg';
 import street from '../../assets/about/gallery/street.jpg';
 import suit from '../../assets/about/gallery/suit.jpg';
 import windowShot from '../../assets/about/gallery/window.jpg';
-import { EDUCATION, EXPERIENCE, LEADERSHIP, LINKS, RESUME, START, STATS, STEPS, WORK_META, work } from '../../lib/home';
-import { settingsFor } from '../../lib/layout-settings';
-import { SPLIT_LEAD } from './split-lead';
+import { EDUCATION, EXPERIENCE, LEADERSHIP, LINE, LINKS, RESUME, START, STATEMENT, STEPS, WORK_META, work } from '../../lib/home';
 
 // His photos (2026-12-08), each with the colour its duotone and the block
 // behind it take. They take turns in the frame.
@@ -42,7 +42,6 @@ const SHOTS = [
   { src: windowShot, tone: 'red', alt: 'Nahuel leaning on a window ledge at night' },
   { src: street, tone: 'blue', alt: 'Nahuel walking up a street' },
 ];
-const { text } = settingsFor('split-lead', SPLIT_LEAD);
 // The photos after the first are behind it until they take their turn, so
 // they wait for the page to load (data-src, set by the script below) and
 // leave the first round trips to the fonts the top of the page is set in.
@@ -51,23 +50,20 @@ const held = await Promise.all(SHOTS.slice(1).map((s) => getImage({ src: s.src, 
 const byId = Object.fromEntries(work().map((w) => [w.entry.id.split('/').pop(), w]));
 
 // The statement, with vers1ons linked where he names it.
-const [before, after] = text.statement.split(/vers1ons(.*)/s);
-const EMAIL = LINKS.find((l) => l.href.startsWith('mailto:'))!;
-const CLOSE = 'Get in touch';
+const [before, after] = STATEMENT.split(/vers1ons(.*)/s);
 ---
 <main class="ab">
   <svg class="defs" aria-hidden="true" focusable="false">
     {/* Duotones: shadows in the colour, lights in the paper (yellow: ink to
-        yellow). Pixels: a dot sampled per cell, grown to fill it. */}
+        yellow). The pixel filters are PixelDefs'. */}
     <filter id="duo-red" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="0" /><feComponentTransfer><feFuncR type="table" tableValues="0.831 0.949" /><feFuncG type="table" tableValues="0.271 0.945" /><feFuncB type="table" tableValues="0.173 0.929" /></feComponentTransfer></filter>
     <filter id="duo-blue" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="0" /><feComponentTransfer><feFuncR type="table" tableValues="0.122 0.949" /><feFuncG type="table" tableValues="0.298 0.945" /><feFuncB type="table" tableValues="0.62 0.929" /></feComponentTransfer></filter>
     <filter id="duo-yellow" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="0" /><feComponentTransfer><feFuncR type="table" tableValues="0.106 0.965" /><feFuncG type="table" tableValues="0.102 0.784" /><feFuncB type="table" tableValues="0.094 0" /></feComponentTransfer></filter>
-    <filter id="px-a" x="0" y="0" width="100%" height="100%"><feFlood x="7" y="7" width="2" height="2" /><feComposite width="16" height="16" /><feTile result="t" /><feComposite in="SourceGraphic" in2="t" operator="in" /><feMorphology operator="dilate" radius="7" /></filter>
-    <filter id="px-b" x="0" y="0" width="100%" height="100%"><feFlood x="3" y="3" width="2" height="2" /><feComposite width="8" height="8" /><feTile result="t" /><feComposite in="SourceGraphic" in2="t" operator="in" /><feMorphology operator="dilate" radius="3" /></filter>
   </svg>
+  <PixelDefs />
   <section class="top">
     <div class="intro">
-      <p class="kicker mono"><span>Product engineer</span><span>About</span></p>
+      <p class="kicker mono">Product engineer</p>
       <h1 class="name" data-pxt aria-label="Nahuel D'Elias"><span class="txt"><span>Nahuel</span><span>D'Elias</span></span><span class="ghost a" aria-hidden="true"><span>Nahuel</span><span>D'Elias</span></span><span class="ghost b" aria-hidden="true"><span>Nahuel</span><span>D'Elias</span></span></h1>
     </div>
     <div class="photo-col">
@@ -83,10 +79,8 @@ const CLOSE = 'Get in touch';
           <canvas aria-hidden="true"></canvas>
         </button>
       </figure>
-      <p class="bio">{text.line}</p>
-      <ul class="stats">
-        {STATS.map((s) => <li><b>{s.value}</b><span>{s.label}</span></li>)}
-      </ul>
+      <p class="bio">{LINE}</p>
+      <span class="bars" aria-hidden="true"><i></i><i></i><i></i></span>
     </div>
   </section>
 
@@ -130,7 +124,7 @@ const CLOSE = 'Get in touch';
               <span class="st">{s.title}</span>
               <span class="plus" aria-hidden="true"></span>
             </summary>
-            <div class="open"><p>{text[`step-${i + 1}`] ?? s.line}</p></div>
+            <div class="open"><p>{s.line}</p></div>
           </details>
         </li>
       ))}
@@ -170,33 +164,15 @@ const CLOSE = 'Get in touch';
         <span class="where">{EDUCATION.where}</span>
         <span class="role mono">{EDUCATION.role}</span>
       </p>
-      <figure class="px" data-pixel data-pxt>
+      <figure class="px" data-pixel>
         <Image src={suit} alt="Nahuel at graduation, in a black blazer and stole" widths={[240, 480]} sizes="240px" format="avif" loading="lazy" />
         <canvas aria-hidden="true"></canvas>
       </figure>
     </div>
   </section>
 
-  <section class="close">
-    <a class="big" href={EMAIL.href} data-pxt aria-label={`${CLOSE}: email Nahuel`}>
-      <span class="txt">{CLOSE}</span><span class="ghost a" aria-hidden="true">{CLOSE}</span><span class="ghost b" aria-hidden="true">{CLOSE}</span>
-    </a>
-    <ul class="links">
-      <li><a href={EMAIL.href}>Email</a></li>
-      {LINKS.filter((l) => l !== EMAIL).map((l) => <li><a href={l.href} target="_blank" rel="noopener">{l.label}</a></li>)}
-      <li><a href={RESUME} target="_blank" rel="noopener">Resume</a></li>
-    </ul>
-    <p class="fine mono"><span><Icon name="copyright" label="Copyright" /> 2026 Nahuel D'Elias</span><span>{EMAIL.href.replace('mailto:', '')}</span></p>
-  </section>
+  <Close />
 </main>
-
-<style is:global>
-  @property --r {
-    syntax: '<length>';
-    inherits: true;
-    initial-value: 0px;
-  }
-</style>
 
 <style>
   .ab {
@@ -223,9 +199,6 @@ const CLOSE = 'Get in touch';
     justify-content: flex-end;
   }
   .kicker {
-    display: flex;
-    justify-content: space-between;
-    max-width: 32rem;
     margin: 0 0 var(--space-16);
     color: var(--muted);
     font-size: var(--text-mono);
@@ -255,18 +228,18 @@ const CLOSE = 'Get in touch';
     gap: var(--space-24);
   }
 
-  /* The portrait in crop marks, tipped a few degrees; pointed at, it
-     straightens and the marks close in. */
+  /* The portrait in crop marks, tipped a few degrees, centred over the
+     line and the bars; pointed at, it straightens and the marks close in. */
   .portrait {
     --tilt: -4deg;
     position: relative;
-    width: min(100%, 300px);
-    margin: 0 0 var(--space-16) auto;
+    width: min(100%, 440px);
+    margin: 0 auto var(--space-16);
     aspect-ratio: 431 / 480;
   }
   .frame {
     position: absolute;
-    inset: 14%;
+    inset: 11%;
     overflow: hidden;
     rotate: var(--tilt);
     padding: 0;
@@ -315,15 +288,15 @@ const CLOSE = 'Get in touch';
   /* The pixel lens: the photo, in its duotone, in big pixels, shown in a
      circle at the pointer that opens as it arrives. */
   .lens {
-    -webkit-mask: radial-gradient(circle var(--r) at var(--x, 50%) var(--y, 50%), #000 60%, transparent 100%);
-    mask: radial-gradient(circle var(--r) at var(--x, 50%) var(--y, 50%), #000 60%, transparent 100%);
-    transition: --r 200ms var(--ease);
+    -webkit-mask: radial-gradient(circle var(--px-r) at var(--x, 50%) var(--y, 50%), #000 60%, transparent 100%);
+    mask: radial-gradient(circle var(--px-r) at var(--x, 50%) var(--y, 50%), #000 60%, transparent 100%);
+    transition: --px-r 200ms var(--ease);
   }
   .lens[data-tone='red'] { filter: url(#duo-red) url(#px-a); }
   .lens[data-tone='blue'] { filter: url(#duo-blue) url(#px-a); }
   .lens[data-tone='yellow'] { filter: url(#duo-yellow) url(#px-a); }
   .frame.hot {
-    --r: 64px;
+    --px-r: 64px;
   }
   /* The flip, as in the reference: the photos flick past, each at its own
      tilt, folded onto each other, with a slice of the picture knocked
@@ -374,36 +347,18 @@ const CLOSE = 'Get in touch';
     font-size: var(--text-lead);
     line-height: var(--leading-lead);
   }
-  /* The numbers, three across over one rule: the figure, then what
-     it counts. */
-  .stats {
+  /* Three bars of colour under the line, side by side. */
+  .bars {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--space-16);
-    margin: 0;
-    padding: 0;
-    list-style: none;
   }
-  .stats li {
-    display: grid;
-    gap: var(--space-4);
-    padding-top: var(--space-16);
-    border-top: 4px solid var(--art-red);
+  .bars i {
+    height: 4px;
+    background: var(--art-red);
   }
-  .stats li:nth-child(2) { border-top-color: var(--yellow); }
-  .stats li:nth-child(3) { border-top-color: var(--art-blue); }
-  .stats b {
-    font-size: var(--text-h3, 1.5rem);
-    font-weight: var(--weight-medium);
-    letter-spacing: -0.02em;
-  }
-  .stats span {
-    color: var(--muted);
-    font-family: var(--font-mono);
-    font-size: var(--text-mono);
-    letter-spacing: var(--tracking-mono);
-    text-transform: uppercase;
-  }
+  .bars i:nth-child(2) { background: var(--yellow); }
+  .bars i:nth-child(3) { background: var(--art-blue); }
 
   /* The sections: a label in the left column, a rule across the top,
      a hairline between the columns. */
@@ -650,82 +605,6 @@ const CLOSE = 'Get in touch';
     color: var(--muted);
   }
 
-  /* The close: "Get in touch", huge, its letters warming to the cursor. */
-  .close {
-    margin-top: var(--space-64);
-    padding: var(--space-96) 0 var(--space-32);
-    border-top: 1px solid var(--line);
-  }
-  .big {
-    display: block;
-    width: fit-content;
-    color: var(--ink);
-    font-size: clamp(3.5rem, 1rem + 10vw, 12rem);
-    font-weight: var(--weight-medium);
-    line-height: 0.9;
-    letter-spacing: -0.05em;
-    text-decoration: none;
-  }
-  /* Pixels through the letters: two copies of the words over them, in
-     big pale pixels and small pixels of the photo's colour, shown in a
-     circle at the pointer while the words themselves give way there. */
-  [data-pxt] {
-    --r: 0px;
-  }
-  .big {
-    position: relative;
-  }
-  [data-pxt].hot {
-    --r: 200px;
-  }
-  [data-pxt] :is(.txt, .ghost) {
-    transition: --r 200ms var(--ease);
-  }
-  /* Until the pointer first comes (.armed), the words are plain and the
-     pixel copies hidden. A mask, even one that shows nothing, doesn't keep
-     text out of the largest paint; the filtered copy behind it counted as
-     the name and painted up to half a second late. */
-  [data-pxt].armed .txt {
-    -webkit-mask: radial-gradient(circle var(--r) at var(--x, 50%) var(--y, 50%), transparent 45%, #000 85%);
-    mask: radial-gradient(circle var(--r) at var(--x, 50%) var(--y, 50%), transparent 45%, #000 85%);
-  }
-  [data-pxt]:not(.armed) .ghost {
-    visibility: hidden;
-  }
-  .ghost {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    user-select: none;
-    -webkit-mask: radial-gradient(circle var(--r) at var(--x, 50%) var(--y, 50%), #000 55%, transparent 100%);
-    mask: radial-gradient(circle var(--r) at var(--x, 50%) var(--y, 50%), #000 55%, transparent 100%);
-  }
-  .ghost.a {
-    color: color-mix(in srgb, var(--tone) 35%, var(--bg));
-    filter: url(#px-a);
-  }
-  .ghost.b {
-    color: var(--tone);
-    filter: url(#px-b);
-  }
-  .big .ghost {
-    padding: inherit;
-  }
-  .big:focus-visible {
-    outline: var(--focus-ring);
-    outline-offset: 8px;
-  }
-  .close .links {
-    margin-top: var(--space-48);
-  }
-  .fine {
-    display: flex;
-    justify-content: space-between;
-    margin: var(--space-96) 0 0;
-    color: var(--muted);
-    font-size: var(--text-mono);
-    letter-spacing: var(--tracking-mono);
-  }
 
   /* The Bauhaus colours, as blocks and shapes only. */
   .shape {
@@ -755,7 +634,7 @@ const CLOSE = 'Get in touch';
      the photo is pointed at, it moves to the next colour and slides home. */
   .block {
     position: absolute;
-    inset: 14%;
+    inset: 11%;
     background: var(--art-blue);
     rotate: 5deg;
     translate: 14px 14px;
@@ -796,17 +675,10 @@ const CLOSE = 'Get in touch';
     height: 100%;
     object-fit: cover;
   }
-  /* Pointed at, the pixels give way to the photo, in the same duotone,
-     in a circle at the pointer. */
+  /* The photo, in the same duotone, under the pixels; pointed at, the
+     pixels fizzle away to it (src/scripts/about.ts). */
   .px img {
-    z-index: 1;
     filter: url(#duo-blue);
-    -webkit-mask: radial-gradient(circle var(--r) at var(--x, 50%) var(--y, 50%), #000 55%, transparent 100%);
-    mask: radial-gradient(circle var(--r) at var(--x, 50%) var(--y, 50%), #000 55%, transparent 100%);
-    transition: --r 200ms var(--ease);
-  }
-  .px.hot {
-    --r: 70px;
   }
   .px canvas {
     image-rendering: pixelated;
@@ -856,9 +728,7 @@ const CLOSE = 'Get in touch';
     .st,
     .plus::before,
     .plus::after,
-    [data-pxt] :is(.txt, .ghost),
-    .lens,
-    .px img {
+    .lens {
       transition: none;
     }
     details::details-content {
@@ -875,11 +745,9 @@ const CLOSE = 'Get in touch';
     }
     .top {
       grid-template-columns: 1fr;
-      padding-top: var(--space-32);
     }
     .portrait {
-      width: 60%;
-      margin: 0;
+      width: min(80%, 360px);
     }
     .row {
       grid-template-columns: 1fr;
@@ -908,9 +776,12 @@ const CLOSE = 'Get in touch';
     .when {
       width: 100%;
     }
-    .fine {
-      flex-direction: column;
-      gap: var(--space-8);
+  }
+  /* Below 640 the header sits above the page; from 640 it floats over
+     the top, and the padding clears it. */
+  @media (max-width: 639.98px) {
+    .top {
+      padding-top: var(--space-32);
     }
   }
 </style>

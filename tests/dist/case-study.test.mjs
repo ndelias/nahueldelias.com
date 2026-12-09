@@ -711,3 +711,19 @@ test('jump to: a link to a section lands on load', async () => {
   assert.ok(top > 60 && top < 260, `landed at ${top}`);
   await ctx.close();
 });
+
+test("part: the system diagram's boxes keep their grid rows once the footer's pixel effect has loaded", async () => {
+  // The pixel effect registers a length property on every page with the
+  // footer; under the name the diagram uses for its rows (--r) it broke
+  // the layout. It is --px-r now.
+  const ctx = await browser.newContext({ viewport: DESKTOP });
+  const page = await ctx.newPage();
+  await page.goto(server.origin + '/work/vers1ons/distribution/', { waitUntil: 'load' });
+  await page.waitForFunction(() => document.getElementById('px-a'));
+  const rows = await page.evaluate(() =>
+    [...document.querySelectorAll('[style*="--r:"]')].map((n) => [n.style.getPropertyValue('--r').trim(), getComputedStyle(n).gridRowStart]),
+  );
+  assert.ok(rows.length > 4, 'no diagram boxes found');
+  for (const [want, got] of rows) assert.equal(got, want);
+  await ctx.close();
+});

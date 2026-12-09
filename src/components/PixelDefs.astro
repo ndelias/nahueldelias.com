@@ -1,0 +1,9 @@
+---
+// The pixel effect's filters and styles (src/scripts/pixel-text.ts, their
+// one source), in the page from the first paint: for pages whose pixel
+// copies are in the HTML (Works' ND and About's name, and Get in touch on
+// both), which must be hidden until the pointer comes. Include once.
+import { PIXEL_CSS, PIXEL_DEFS } from '../scripts/pixel-text';
+---
+<Fragment set:html={PIXEL_DEFS} />
+<style is:inline set:html={PIXEL_CSS}></style>

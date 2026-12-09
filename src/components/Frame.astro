@@ -13,8 +13,9 @@
 // links are simply shown. The current page sits on a black pill
 // (the ink; light in dark). Any other link, hovered, tips up like a block
 // to show the same pill. With `contact`, the bottom-right corner carries
-// the resume (a new tab) and Contact (email), small. Every page but /about
-// ends on the site footer (Footer.astro), after the frame.
+// the resume (a new tab) and Contact (email), small. Every page but / and
+// /about ends on the site footer (Footer.astro), after the frame; those
+// two end on Get in touch (home/Close.astro) instead.
 import Footer from './Footer.astro';
 import Icon from './Icon.astro';
 import Logo from './Logo.astro';
@@ -26,8 +27,8 @@ interface Props {
   /** The page loads deferred.css in its head, which the footer's styles
       are in (Footer.astro). */
   deferred?: boolean;
-  /** The site footer. Off on /about, which closes on its own Get in
-      touch. */
+  /** The site footer. Off on / and /about, which close on their own Get
+      in touch (home/Close.astro). */
   footer?: boolean;
 }
 const { contact = false, deferred = false, footer = true } = Astro.props;
@@ -38,10 +39,13 @@ const RESUME = '/nahuel-delias-resume.pdf';
 const pages = Object.keys(import.meta.glob('../pages/**/*.astro'));
 const exists = (path: string) => path === '/' || pages.some((p) => p === `../pages${path}.astro` || p === `../pages${path}/index.astro`);
 
+// Each page has its primary, for its pill: red, yellow, and blue, as on
+// About's bars, with the label in a colour that reads on it (AA, both
+// themes). Contact stays on the ink.
 const NAV = [
-  { label: 'Work', href: '/' },
-  { label: 'Motion', href: '/motion' },
-  { label: 'About', href: '/about' },
+  { label: 'Work', href: '/', pill: 'var(--art-red)', on: 'light-dark(#fff, var(--bg))' },
+  { label: 'Motion', href: '/motion', pill: 'var(--yellow)', on: '#1b1a18' },
+  { label: 'About', href: '/about', pill: 'var(--art-blue)', on: '#fff' },
   { label: 'Log', href: '/log' },
 ].filter((item) => exists(item.href));
 
@@ -61,7 +65,7 @@ const bottom = Astro.slots.has('bottom-start') || Astro.slots.has('bottom-center
       <ThemeToggle />
       <nav class="pages" aria-label="Primary">
         {NAV.map((item, i) => (
-          <a href={item.href} aria-current={current(item.href)} style={`--i:${i}`}>
+          <a href={item.href} aria-current={current(item.href)} style={`--i:${i};--pill:${item.pill};--on:${item.on}`}>
             <span class="cube"><span class="face">{item.label}</span><span class="face down" aria-hidden="true">{item.label}</span></span><span class="go"><Icon name="arrow-right" /></span>
           </a>
         ))}
@@ -199,8 +203,8 @@ const bottom = Astro.slots.has('bottom-start') || Astro.slots.has('bottom-center
     color: var(--muted);
   }
   .pages a[aria-current] {
-    background-color: var(--ink);
-    color: var(--bg);
+    background-color: var(--pill, var(--ink));
+    color: var(--on, var(--bg));
   }
   .pills :global(.theme-toggle) {
     height: 44px;
@@ -211,7 +215,7 @@ const bottom = Astro.slots.has('bottom-start') || Astro.slots.has('bottom-center
     color: var(--ink);
   }
   .pages a[aria-current]:hover {
-    color: var(--bg);
+    color: var(--on, var(--bg));
   }
   .pills a:focus-visible {
     outline: 2px solid var(--accent);
@@ -219,9 +223,10 @@ const bottom = Astro.slots.has('bottom-start') || Astro.slots.has('bottom-center
   }
 
   /* Each label is a block with two faces: the label as it rests, and below
-     it the same label on the black pill. Hovered (or focused), the block
-     rolls up: the label folds away into its top edge as the pill unfolds
-     from the bottom one, the edge between them climbing as one. The current
+     it the same label on its pill (the page's primary; Contact's is
+     black). Hovered (or focused), the block rolls up: the label folds
+     away into its top edge as the pill unfolds from the bottom one, the
+     edge between them climbing as one. The current
      page is already on its pill, so it stays. Only 2D scales, and none at
      rest, so a resting link is drawn like any text (3D layers can land a
      few pixels differently from one Chrome run to the next). The front face
@@ -245,8 +250,8 @@ const bottom = Astro.slots.has('bottom-start') || Astro.slots.has('bottom-center
     transition: transform 420ms cubic-bezier(0.2, 0.7, 0.2, 1);
   }
   .down {
-    background: var(--ink);
-    color: var(--bg);
+    background: var(--pill, var(--ink));
+    color: var(--on, var(--bg));
     transform-origin: 50% 100%;
     transform: scaleY(0);
   }
@@ -442,7 +447,7 @@ const bottom = Astro.slots.has('bottom-start') || Astro.slots.has('bottom-center
       position: absolute;
       inset: 0 auto 0 0;
       width: 6px;
-      background: var(--yellow);
+      background: var(--pill, var(--yellow));
       transform-origin: 50% 0;
     }
     .down {
