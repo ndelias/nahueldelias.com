@@ -488,6 +488,17 @@ const bottom = Astro.slots.has('bottom-start') || Astro.slots.has('bottom-center
       transform: scaleY(0);
       transition: transform 200ms var(--ease);
     }
+    /* The rule comes and goes with the rows, not with the drawer: it sits
+       at the drawer's top, so it would show before the rows arrive and
+       linger the whole close. */
+    :global(.js) .pages {
+      border-top-color: transparent;
+      transition: border-top-color 200ms;
+    }
+    :global(.js) [data-open] .pages {
+      border-top-color: var(--ink);
+      transition: border-top-color 360ms 80ms;
+    }
     :global(.js) [data-open] :is(.pages a, .cta) {
       opacity: 1;
       transform: none;

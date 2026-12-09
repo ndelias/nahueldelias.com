@@ -9,8 +9,9 @@
 // squeezes across, so the gap between neighbours never closes.
 //
 // It drifts on its own. Scrolling (wheel or trackpad: up, left, or right;
-// down scrolls the page on to the footer; on a touch screen, an up or
-// down swipe scrolls the page and a sideways one turns the globe) and
+// down scrolls the page on to the footer; a finger the same way round:
+// pushed up it takes the page on to the footer, any other way it turns
+// the globe, and with the page scrolled, down brings the globe back) and
 // dragging, from anywhere on the globe and tiles included, move it, and a
 // throw keeps its speed, easing back to the drift. Pointing at a tile frames
 // it and stops the drift. A click (not a drag) picks a tile: it stays framed
@@ -378,8 +379,14 @@ function start(globe: HTMLElement) {
   );
 
   // Dragging moves it, from anywhere, tiles included. A press that barely
-  // moves is a click on the tile.
-  let down: { x: number; y: number; t: number; moved: boolean } | null = null;
+  // moves is a click on the tile. A finger (touch-action: none on the
+  // globe; Safari can't be told to scroll one way only) that sets off up,
+  // or down with the page scrolled, moves the page instead, as the wheel
+  // does: it follows the finger, then settles at the footer or back on
+  // the globe, the way it was last going.
+  let down: { x: number; y: number; t: number; moved: boolean; page?: boolean; last?: number } | null = null;
+  const settlePage = (dir: number) =>
+    scrollTo({ top: dir < 0 ? document.documentElement.scrollHeight : 0, behavior: reduce ? 'instant' : 'smooth' });
   globe.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
     down = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false };
@@ -396,8 +403,16 @@ function start(globe: HTMLElement) {
       pick(null);
       globe.classList.add('dragging');
       globe.setPointerCapture(e.pointerId);
+      down.page = e.pointerType === 'touch' && Math.abs(dy) > Math.abs(dx) && (dy < 0 || scrollY > 0);
     }
     if (!down.moved) return;
+    if (down.page) {
+      scrollBy(0, -dy);
+      if (dy) down.last = dy;
+      down.x = e.clientX;
+      down.y = e.clientY;
+      return;
+    }
     const now = performance.now();
     const dt = Math.max(0.008, (now - down.t) / 1000);
     const p = pitch();
@@ -412,11 +427,15 @@ function start(globe: HTMLElement) {
     down.y = e.clientY;
     down.t = now;
   });
-  // On a touch screen an up or down swipe scrolls the page (touch-action:
-  // pan-y on the globe), and the browser cancels the drag as it takes over:
-  // no throw then either.
   const release = (e: PointerEvent) => {
     if (!down) return;
+    if (down.page) {
+      settlePage(down.last ?? 0);
+      globe.classList.remove('dragging');
+      held = false;
+      setTimeout(() => (down = null));
+      return;
+    }
     // Still for a moment before letting go: no throw.
     if (e.type === 'pointercancel' || performance.now() - down.t > 80) {
       speed.x = 0;

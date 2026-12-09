@@ -108,7 +108,6 @@ const middle = loops[order[0]];
       left: 0;
       padding-inline: var(--frame-inset);
       background: var(--bg);
-      border-bottom: 1px solid var(--line);
     }
   }
   .globe-page {
@@ -120,9 +119,10 @@ const middle = loops[order[0]];
   .globe {
     position: absolute;
     inset: 0;
-    /* A finger swiping up or down scrolls the page (to the footer); sideways
-       it turns the globe. A mouse drags it either way. */
-    touch-action: pan-y;
+    /* A finger is all the globe's (src/motion/globe.ts): pushed up it
+       takes the page on to the footer, any other way it turns the globe.
+       A mouse drags it any way. */
+    touch-action: none;
     cursor: grab;
     user-select: none;
   }
