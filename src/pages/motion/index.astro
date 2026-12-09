@@ -138,6 +138,10 @@ const middle = loops[order[0]];
     height: 180px;
     transform-origin: 50% 50%;
     will-change: transform, opacity;
+    /* Hidden until globe.ts places it (it shows each tile it places). The
+       page paints before the script runs, and every tile would flash in the
+       top-left corner, stacked. */
+    visibility: hidden;
   }
   .tile a {
     position: relative;
