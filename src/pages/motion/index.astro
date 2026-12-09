@@ -91,6 +91,26 @@ const middle = loops[order[0]];
   :global(header) {
     z-index: 300;
   }
+  /* Phone: the globe has room to spare above it, so the menu opens over
+     the page instead of pushing the globe down. */
+  @media (max-width: 639.98px) {
+    :global(.frame > header.corner) {
+      position: relative;
+      inset: auto;
+    }
+    /* Out of its grid area (which would also be what it's placed in), so
+       it spans the header edge to edge. */
+    :global(.frame > header.corner .drawer) {
+      grid-area: auto;
+      position: absolute;
+      top: 100%;
+      right: 0;
+      left: 0;
+      padding-inline: var(--frame-inset);
+      background: var(--bg);
+      border-bottom: 1px solid var(--line);
+    }
+  }
   .globe-page {
     position: relative;
     height: 100vh;
