@@ -1,7 +1,7 @@
 // /about's behaviours (src/components/home/About.astro), loaded after the
 // first paint by src/pages/about.astro: the pixel circles at the pointer,
 // the photos taking turns (and the held-back ones loaded), the flip, and
-// the suit in pixels. Out of the page's HTML, which has to fit the first
+// the suit in pixels that fizzle away to the photo. Out of the page's HTML, which has to fit the first
 // round trip for the largest paint to land in time.
 
 import { pixelText } from './pixel-text';
@@ -9,7 +9,7 @@ import { pixelText } from './pixel-text';
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // The pointer, for the pixel circles: through the name and "Get in
-// touch", the photo, and the suit.
+// touch", and the photo.
 pixelText();
 
 // Pixels in a duotone: the picture shrunk to `cols` across, each pixel's
@@ -17,7 +17,7 @@ pixelText();
 type RGB = number[];
 const hex = (h: string): RGB => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16));
 const TONES: Record<string, [RGB, RGB]> = {
-  red: [hex('#d4452c'), hex('#f2f1ed')],
+  red: [hex('#d0432a'), hex('#f2f1ed')],
   blue: [hex('#1f4c9e'), hex('#f2f1ed')],
   yellow: [hex('#1b1a18'), hex('#f6c800')],
 };
@@ -158,13 +158,63 @@ if (fig) {
   play();
 }
 
-// The suit, as pixel art in the blue duotone; pointed at, the photo
-// shows through in a circle (CSS).
+// The suit, as pixel art in the blue duotone. Pointed at, the pixels
+// fizzle away to the photo under them, nearest the pointer first and the
+// rest in a scatter, all gone in under a second; left, they fizzle back,
+// the far ones first. Under reduced motion they go and come at once.
 const px = document.querySelector<HTMLElement>('[data-pixel]');
 if (px) {
+  const COLS = 36, IN = 900, OUT = 600;
   const img = px.querySelector('img')!;
   const cv = px.querySelector('canvas')!;
-  const render = () => pixels(cv, img, 36, TONES.blue);
+  const grid = document.createElement('canvas');
+  const gg = grid.getContext('2d')!;
+  let base: ImageData | null = null;
+  let rank = new Float32Array(0);
+  let p = 0, goal = 0, last = 0, raf = 0;
+  const draw = () => {
+    if (!base) return;
+    const frame = new ImageData(new Uint8ClampedArray(base.data), base.width, base.height);
+    for (let k = 0; k < rank.length; k++) if (rank[k] < p) frame.data[k * 4 + 3] = 0;
+    gg.putImageData(frame, 0, 0);
+    const g = cv.getContext('2d')!;
+    g.imageSmoothingEnabled = false;
+    g.clearRect(0, 0, cv.width, cv.height);
+    g.drawImage(grid, 0, 0, cv.width, cv.height);
+  };
+  const render = () => {
+    if (!pixels(cv, img, COLS, TONES.blue)) return;
+    grid.width = scratch.width; grid.height = scratch.height;
+    base = sg.getImageData(0, 0, grid.width, grid.height);
+    if (rank.length !== grid.width * grid.height) rank = new Float32Array(grid.width * grid.height).map(() => Math.random());
+    draw();
+  };
+  const tick = (t: number) => {
+    const dt = last ? t - last : 16;
+    last = t;
+    p = goal > p ? Math.min(goal, p + dt / IN) : Math.max(goal, p - dt / OUT);
+    draw();
+    raf = p === goal ? 0 : requestAnimationFrame(tick);
+  };
+  const to = (g: number) => {
+    goal = g;
+    if (reduce) { p = g; draw(); return; }
+    if (!raf) { last = 0; raf = requestAnimationFrame(tick); }
+  };
+  px.addEventListener('pointerenter', (e) => {
+    // A fresh order from where the pointer came in, if the pixels are all
+    // back: the distance to it, roughened so the edge breaks up.
+    if (p === 0 && base) {
+      const r = px.getBoundingClientRect();
+      const cx = ((e.clientX - r.left) / r.width) * base.width, cy = ((e.clientY - r.top) / r.height) * base.height;
+      const far = Math.hypot(base.width, base.height);
+      const key = new Float32Array(rank.length).map((_, k) => Math.hypot((k % base!.width) + 0.5 - cx, Math.floor(k / base!.width) + 0.5 - cy) / far + Math.random() * 0.35);
+      const order = [...key.keys()].sort((a, b) => key[a] - key[b]);
+      order.forEach((k, i) => (rank[k] = i / order.length));
+    }
+    to(1);
+  });
+  px.addEventListener('pointerleave', () => to(0));
   img.loading = 'eager';
   img.complete ? render() : img.addEventListener('load', render, { once: true });
   addEventListener('resize', render);

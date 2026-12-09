@@ -164,7 +164,7 @@ const [before, after] = STATEMENT.split(/vers1ons(.*)/s);
         <span class="where">{EDUCATION.where}</span>
         <span class="role mono">{EDUCATION.role}</span>
       </p>
-      <figure class="px" data-pixel data-pxt>
+      <figure class="px" data-pixel>
         <Image src={suit} alt="Nahuel at graduation, in a black blazer and stole" widths={[240, 480]} sizes="240px" format="avif" loading="lazy" />
         <canvas aria-hidden="true"></canvas>
       </figure>
@@ -675,17 +675,10 @@ const [before, after] = STATEMENT.split(/vers1ons(.*)/s);
     height: 100%;
     object-fit: cover;
   }
-  /* Pointed at, the pixels give way to the photo, in the same duotone,
-     in a circle at the pointer. */
+  /* The photo, in the same duotone, under the pixels; pointed at, the
+     pixels fizzle away to it (src/scripts/about.ts). */
   .px img {
-    z-index: 1;
     filter: url(#duo-blue);
-    -webkit-mask: radial-gradient(circle var(--r) at var(--x, 50%) var(--y, 50%), #000 55%, transparent 100%);
-    mask: radial-gradient(circle var(--r) at var(--x, 50%) var(--y, 50%), #000 55%, transparent 100%);
-    transition: --r 200ms var(--ease);
-  }
-  .px.hot {
-    --r: 70px;
   }
   .px canvas {
     image-rendering: pixelated;
@@ -735,8 +728,7 @@ const [before, after] = STATEMENT.split(/vers1ons(.*)/s);
     .st,
     .plus::before,
     .plus::after,
-    .lens,
-    .px img {
+    .lens {
       transition: none;
     }
     details::details-content {
