@@ -1,13 +1,16 @@
 #!/usr/bin/env node
-// The link preview image (og:image): the About page's portrait, drawn in
-// characters as on the page, with the name and role under it. Run after the
-// portrait or the name changes; the PNG is committed.
+// The link preview image (og:image): the About page's photo in its red
+// duotone, in a tilted frame on a red block, with the name and role under
+// it. Run after the photo or the name changes; the PNG is committed.
 //
 //   node scripts/og-image.mjs   (out: public/og.png)
 //
-// 1200×630 is the shape every preview uses; it's drawn at 2x so the
-// characters stay sharp where a preview shows it large. Drawn in Chrome with
-// the site's own fonts (scripts/lib/browser.mjs), so it matches the page.
+// 1200×630 is the shape every wide preview uses. Slack and others show a
+// small square cut from the middle instead, so everything sits in the
+// centre 630×630: there the photo, name and role still read at ~180px.
+// Drawn at 1x: the photo is 431px across, and at 2x it would be blown up
+// soft. Drawn in Chrome with the site's own fonts and the About page's
+// duotone filter (src/components/home/About.astro), so it matches the page.
 
 import { readFile, writeFile } from 'node:fs/promises';
 import sharp from 'sharp';
@@ -17,53 +20,46 @@ const OUT = 'public/og.png';
 const W = 1200;
 const H = 630;
 
-const font = async (file) => `data:font/woff2;base64,${(await readFile(`src/assets/fonts/${file}`)).toString('base64')}`;
-const { cols, rows, grid } = JSON.parse(await readFile('src/assets/about/portrait.json', 'utf8'));
+const data = async (type, file) => `data:${type};base64,${(await readFile(file)).toString('base64')}`;
+const font = (file) => data('font/woff2', `src/assets/fonts/${file}`);
 
 const html = `<!doctype html>
 <html><head><meta charset="utf-8"><style>
   @font-face { font-family: "Instrument Sans"; font-weight: 500; src: url(${await font('instrument-sans-latin-500-normal.woff2')}); }
   @font-face { font-family: "Instrument Sans"; font-weight: 400; src: url(${await font('instrument-sans-latin-400-normal.woff2')}); }
-  @font-face { font-family: "DM Mono"; src: url(${await font('dm-mono-latin-400-normal.woff2')}); }
-  html, body { margin: 0; width: ${W}px; height: ${H}px; background: #F2F1ED; color: #1B1A18; overflow: hidden; }
-  body { display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: "Instrument Sans", sans-serif; }
-  canvas { display: block; width: 375px; height: 450px; }
-  h1 { margin: 22px 0 6px; font-size: 40px; font-weight: 500; letter-spacing: -0.01em; line-height: 1.1; }
-  p { margin: 0; color: #67645E; font-size: 22px; line-height: 1.3; }
+  html, body { margin: 0; width: ${W}px; height: ${H}px; background: #E8E6E0; color: #1B1A18; overflow: hidden; font-family: "Instrument Sans", sans-serif; }
+  /* The centre square. */
+  .stack { position: absolute; left: ${(W - H) / 2}px; width: ${H}px; top: 0; height: ${H}px; }
+  .pic { position: absolute; left: 150px; top: 44px; width: 330px; height: 370px; }
+  .block { position: absolute; inset: 20px -16px -14px 24px; background: #d4452c; transform: rotate(3deg); }
+  .frame { position: absolute; inset: 0; background: #F2F1ED; padding: 9px; border: 1.5px solid #1B1A18; transform: rotate(-3deg); }
+  .crop { width: 100%; height: 100%; overflow: hidden; }
+  /* Closer in than the page, so the face carries in a small thumbnail. */
+  img { display: block; width: 100%; height: 100%; object-fit: cover; filter: url(#duo-red); transform: scale(1.5); transform-origin: 52% 48%; }
+  p { position: absolute; left: 0; right: 0; margin: 0; text-align: center; line-height: 1; }
+  .name { top: 452px; font-size: 64px; font-weight: 500; letter-spacing: -0.04em; }
+  .role { top: 530px; font-size: 34px; font-weight: 400; letter-spacing: -0.01em; color: #67645E; }
 </style></head><body>
-  <canvas></canvas>
-  <h1>Nahuel D'Elias</h1>
-  <p>Product engineer</p>
+  <svg width="0" height="0" style="position:absolute"><filter id="duo-red" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="0" /><feComponentTransfer><feFuncR type="table" tableValues="0.831 0.949" /><feFuncG type="table" tableValues="0.271 0.945" /><feFuncB type="table" tableValues="0.173 0.929" /></feComponentTransfer></filter></svg>
+  <div class="stack">
+    <div class="pic"><div class="block"></div><div class="frame"><div class="crop"><img src="${await data('image/webp', 'src/assets/about/photo.webp')}" alt=""></div></div></div>
+    <p class="name">Nahuel D'Elias</p>
+    <p class="role">Product engineer</p>
+  </div>
 </body></html>`;
 
 const browser = await launch();
-const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 2 });
+const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
 await page.setContent(html);
-await page.evaluate(async ({ cols, rows, cells }) => {
-  await document.fonts.load('10px "DM Mono"');
+await page.evaluate(async () => {
   await document.fonts.ready;
-  // As src/scripts/portrait.ts draws it, settled.
-  const canvas = document.querySelector('canvas');
-  const w = canvas.clientWidth, h = canvas.clientHeight;
-  canvas.width = w * 2; canvas.height = h * 2;
-  const g = canvas.getContext('2d');
-  g.scale(2, 2);
-  const cw = w / cols, ch = h / rows;
-  g.font = `${ch * 1.08}px "DM Mono", monospace`;
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  for (let i = 0; i < cells.length; i++) {
-    const c = cells[i];
-    if (c === ' ') continue;
-    g.globalAlpha = c === '·' ? 0.35 : 1;
-    g.fillStyle = c === '·' ? '#67645E' : '#1B1A18';
-    g.fillText(c, ((i % cols) + 0.5) * cw, (Math.floor(i / cols) + 0.5) * ch);
-  }
-}, { cols, rows, cells: [...grid.join('')] });
+  await Promise.all([...document.images].map((img) => img.decode()));
+});
 const shot = await page.screenshot({ type: 'png' });
 await browser.close();
 
-// Palette PNG: the image is a few greys, so 64 colours lose nothing visible
-// and keep the file small (previews refuse or skip large images).
-await writeFile(OUT, await sharp(shot).png({ palette: true, colours: 64, compressionLevel: 9 }).toBuffer());
-console.log(`${OUT}: ${W * 2}×${H * 2}`);
+// Palette PNG: the image is greys and one red, from paper to red, so 128
+// colours lose nothing visible and keep the file small (some previews,
+// WhatsApp's among them, skip images over ~300KB).
+await writeFile(OUT, await sharp(shot).png({ palette: true, colours: 128, compressionLevel: 9 }).toBuffer());
+console.log(`${OUT}: ${W}×${H}`);
