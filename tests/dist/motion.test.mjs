@@ -149,3 +149,26 @@ test("each piece's page runs without errors, with and without reduced motion", a
     await ctx.close();
   }
 });
+
+test('globe, touch: a finger pushed up takes the page to the footer and down brings it back; down at the top turns the globe', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const page = await ctx.newPage();
+  await page.goto(server.origin + '/motion/', { waitUntil: 'load' });
+  await page.waitForFunction(() => document.querySelector('[data-tile]')?.style.transform);
+  const cdp = await ctx.newCDPSession(page);
+  const swipe = async (y0, y1) => {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 200, y: y0 }] });
+    for (let i = 1; i <= 8; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 200, y: y0 + ((y1 - y0) * i) / 8 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  const layout = () => page.evaluate(() => [...document.querySelectorAll('[data-tile]')].slice(0, 20).map((t) => t.style.transform).join());
+  const before = await layout();
+  await swipe(300, 600);
+  assert.equal(await page.evaluate(() => scrollY), 0, 'a finger pulled down at the top scrolled the page');
+  assert.notEqual(await layout(), before, 'a finger pulled down did not turn the globe');
+  await swipe(600, 450);
+  await page.waitForFunction(() => scrollY >= document.documentElement.scrollHeight - innerHeight - 1);
+  await swipe(150, 300);
+  await page.waitForFunction(() => scrollY === 0);
+  await ctx.close();
+});

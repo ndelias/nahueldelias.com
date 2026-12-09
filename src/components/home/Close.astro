@@ -22,7 +22,7 @@ const CLOSE = 'Get in touch';
     {LINKS.filter((l) => l !== EMAIL).map((l) => <li><a href={l.href} target="_blank" rel="noopener">{l.label}</a></li>)}
     <li><a href={RESUME} target="_blank" rel="noopener">Resume</a></li>
   </ul>
-  <p class="fine mono"><span><Icon name="copyright" label="Copyright" /> 2026 Nahuel D'Elias</span><span>{EMAIL.href.replace('mailto:', '')}</span></p>
+  <p class="fine mono"><span><Icon name="copyright" label="Copyright" /> 2026 Nahuel D'Elias</span><a href={EMAIL.href}><span class="full">{EMAIL.href.replace('mailto:', '')}</span><span class="short">Email</span></a></p>
 </section>
 
 <style>
@@ -82,9 +82,12 @@ const CLOSE = 'Get in touch';
     outline: var(--focus-ring);
     outline-offset: 4px;
   }
+  /* One line: the copyright, and the address to write to (on a phone just
+     "Email", so the line holds). */
   .fine {
     display: flex;
     justify-content: space-between;
+    gap: var(--space-16);
     margin: var(--space-96) 0 0;
     color: var(--muted);
     font-size: var(--text-mono);
@@ -95,10 +98,26 @@ const CLOSE = 'Get in touch';
       transition: none;
     }
   }
-  @media (max-width: 899.98px) {
-    .fine {
-      flex-direction: column;
-      gap: var(--space-8);
+  .fine a {
+    color: inherit;
+    text-decoration: none;
+  }
+  .fine a:hover {
+    color: var(--ink);
+  }
+  .fine a:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: 4px;
+  }
+  .short {
+    display: none;
+  }
+  @media (max-width: 639.98px) {
+    .full {
+      display: none;
+    }
+    .short {
+      display: inline;
     }
   }
 </style>

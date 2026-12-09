@@ -389,9 +389,9 @@ const bottom = Astro.slots.has('bottom-start') || Astro.slots.has('bottom-center
       visibility: visible;
       transition: grid-template-rows 520ms cubic-bezier(0.2, 0.7, 0.2, 1);
     }
-    /* Open, the pages are full-width rows on hairlines under one thick
+    /* Open, the pages are full-width rows on hairlines under an ink
        rule: a mono number, the name, an arrow. The current page gets a
-       yellow bar down its left edge. Flat: no rolling
+       bar in its colour down its left edge. Flat: no rolling
        pill on a phone. As it opens, the rows rise in one after another and
        the bar grows down. */
     .pills {
@@ -413,7 +413,7 @@ const bottom = Astro.slots.has('bottom-start') || Astro.slots.has('bottom-center
       align-items: stretch;
       gap: 0;
       height: auto;
-      border-top: 3px solid var(--ink);
+      border-top: 1px solid var(--ink);
     }
     .pages a,
     .cta,
@@ -487,6 +487,17 @@ const bottom = Astro.slots.has('bottom-start') || Astro.slots.has('bottom-center
     :global(.js) .pages a[aria-current]::after {
       transform: scaleY(0);
       transition: transform 200ms var(--ease);
+    }
+    /* The rule comes and goes with the rows, not with the drawer: it sits
+       at the drawer's top, so it would show before the rows arrive and
+       linger the whole close. */
+    :global(.js) .pages {
+      border-top-color: transparent;
+      transition: border-top-color 200ms;
+    }
+    :global(.js) [data-open] .pages {
+      border-top-color: var(--ink);
+      transition: border-top-color 360ms 80ms;
     }
     :global(.js) [data-open] :is(.pages a, .cta) {
       opacity: 1;

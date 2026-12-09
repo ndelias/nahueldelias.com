@@ -108,3 +108,30 @@ test('phone: nothing off the side', async () => {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
   await ctx.close();
 });
+
+test('phone: a finger held on the name and dragged breaks it into pixels; the fine print is one line ending in "Email"', async () => {
+  const { ctx, page } = await open({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await ready(page);
+  await page.waitForFunction(() => document.querySelector('h1.name.touch'));
+  // The photo frame stays a cursor's only, so a thumb can scroll past it.
+  assert.equal(await page.evaluate(() => document.querySelector('.frame[data-pxt]').classList.contains('touch')), false);
+  const b = await page.locator('h1.name').boundingBox();
+  const cdp = await ctx.newCDPSession(page);
+  const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  await touch('touchStart', b.x + 20, b.y + 30);
+  await touch('touchMove', b.x + 80, b.y + 40);
+  const held = await page.evaluate(() => {
+    const n = document.querySelector('h1.name');
+    return { hot: n.classList.contains('hot'), x: n.style.getPropertyValue('--x'), ghosts: [...n.querySelectorAll('.ghost')].map((g) => getComputedStyle(g).visibility) };
+  });
+  assert.deepEqual(held, { hot: true, x: '80px', ghosts: ['visible', 'visible'] });
+  await touch('touchEnd');
+  await page.waitForFunction(() => !document.querySelector('h1.name').classList.contains('hot'));
+  const fine = await page.evaluate(() => {
+    const f = document.querySelector('.close .fine');
+    const [a, b] = [...f.children].map((c) => c.getBoundingClientRect());
+    return { oneLine: Math.abs(a.top - b.top) < 2, text: [...f.querySelectorAll('a span')].find((s) => getComputedStyle(s).display !== 'none').textContent };
+  });
+  assert.deepEqual(fine, { oneLine: true, text: 'Email' });
+  await ctx.close();
+});

@@ -91,6 +91,25 @@ const middle = loops[order[0]];
   :global(header) {
     z-index: 300;
   }
+  /* Phone: the globe has room to spare above it, so the menu opens over
+     the page instead of pushing the globe down. */
+  @media (max-width: 639.98px) {
+    :global(.frame > header.corner) {
+      position: relative;
+      inset: auto;
+    }
+    /* Out of its grid area (which would also be what it's placed in), so
+       it spans the header edge to edge. */
+    :global(.frame > header.corner .drawer) {
+      grid-area: auto;
+      position: absolute;
+      top: 100%;
+      right: 0;
+      left: 0;
+      padding-inline: var(--frame-inset);
+      background: var(--bg);
+    }
+  }
   .globe-page {
     position: relative;
     height: 100vh;
@@ -100,9 +119,10 @@ const middle = loops[order[0]];
   .globe {
     position: absolute;
     inset: 0;
-    /* A finger swiping up or down scrolls the page (to the footer); sideways
-       it turns the globe. A mouse drags it either way. */
-    touch-action: pan-y;
+    /* A finger is all the globe's (src/motion/globe.ts): pushed up it
+       takes the page on to the footer, any other way it turns the globe.
+       A mouse drags it any way. */
+    touch-action: none;
     cursor: grab;
     user-select: none;
   }

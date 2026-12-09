@@ -17,8 +17,13 @@
 //
 // The filters and styles below are one source: PixelDefs.astro puts them
 // in the page where copies are in the HTML (they must be hidden from the
-// first paint); elsewhere pixelText() adds them. A fine pointer only, and
-// none of it under reduced motion.
+// first paint); elsewhere pixelText() adds them. None of it under reduced
+// motion.
+//
+// On a touch screen, the words and marks (those with a .txt) follow a
+// finger held on them and dragged, as a cursor does: there they don't
+// scroll the page or open the long-press menu (.touch). The photo frames
+// stay a cursor's only, so a thumb can still scroll past them.
 
 // Its circle's size is --px-r, registered as a length so it can ease; a
 // plain --r was taken (the system diagrams' grid row), and registering it
@@ -37,6 +42,8 @@ export const PIXEL_CSS = [
   '.px-defs{position:absolute;width:0;height:0}',
   '[data-pxt]{--px-r:0px;position:relative}',
   '[data-pxt].hot{--px-r:200px}',
+  '[data-pxt].touch{touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}',
+  '[data-pxt].touch.hot{--px-r:140px}',
   '[data-pxt] :is(.txt,.ghost){transition:--px-r 200ms var(--ease)}',
   `[data-pxt].armed .txt{-webkit-mask:${MASK('transparent 45%,#000 85%')};mask:${MASK('transparent 45%,#000 85%')}}`,
   '[data-pxt]:not(.armed) .ghost{visibility:hidden}',
@@ -49,8 +56,9 @@ export const PIXEL_CSS = [
 const TONES = ['var(--art-red)', 'var(--yellow)', 'var(--art-blue)'];
 
 export function pixelText() {
-  if (!matchMedia('(pointer: fine)').matches || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const els = document.querySelectorAll<HTMLElement>('[data-pxt]');
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const fine = matchMedia('(pointer: fine)').matches;
+  const els = [...document.querySelectorAll<HTMLElement>('[data-pxt]')].filter((el) => fine || el.querySelector('.txt'));
   if (!els.length) return;
   if (!document.getElementById('px-a')) {
     document.body.insertAdjacentHTML('beforeend', PIXEL_DEFS);
@@ -60,12 +68,16 @@ export function pixelText() {
   }
   for (const el of els) {
     let k = -1;
-    el.addEventListener('pointermove', (e) => {
+    if (!fine) el.classList.add('touch');
+    const at = (e: PointerEvent) => {
       const r = el.getBoundingClientRect();
       el.style.setProperty('--x', `${e.clientX - r.left}px`);
       el.style.setProperty('--y', `${e.clientY - r.top}px`);
-    });
-    el.addEventListener('pointerenter', () => {
+    };
+    el.addEventListener('pointermove', at);
+    // A finger arrives where it lands, not where the last one left.
+    el.addEventListener('pointerenter', (e) => {
+      at(e);
       const txt = el.querySelector('.txt');
       if (txt && el.hasAttribute('data-pxt-clone') && !el.querySelector('.ghost')) {
         for (const c of ['a', 'b']) {
@@ -78,6 +90,6 @@ export function pixelText() {
       if (el.hasAttribute('data-pxt-cycle')) el.style.setProperty('--tone', TONES[(k = (k + 1) % TONES.length)]);
       el.classList.add('hot', 'armed');
     });
-    el.addEventListener('pointerleave', () => el.classList.remove('hot'));
+    for (const t of ['pointerleave', 'pointercancel']) el.addEventListener(t, () => el.classList.remove('hot'));
   }
 }
