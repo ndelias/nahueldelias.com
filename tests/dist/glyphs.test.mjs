@@ -24,6 +24,9 @@ const FACES = [
   { family: 'Instrument Sans', weight: 400, file: 'instrument-sans-latin-400-normal.woff2' },
   { family: 'Instrument Sans', weight: 500, file: 'instrument-sans-latin-500-normal.woff2' },
   { family: 'DM Mono', weight: 400, file: 'dm-mono-latin-400-normal.woff2' },
+  // The cheetah's name on /motion/cheetah/ only (src/motion/art/cheetah.astro),
+  // cut down to its letters.
+  { family: 'Libre Caslon Text', weight: 400, file: 'libre-caslon-text-italic-cheetah.woff2' },
 ];
 // Families that only stand in while a webfont loads (src/styles/fallbacks.css).
 const FALLBACK = / Fallback$/;

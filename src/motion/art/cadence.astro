@@ -1,0 +1,269 @@
+---
+// Cadence's daily tile, rebuilt alone: the 3x3 grid from the game's home
+// (github.com/ndelias/puzzle-game, src/components/DailyGlyph.tsx and
+// GridGlyph.tsx), large, cream on the game's red-orange, nothing else.
+//
+// It opens the way the game does: the frame traces itself in, then the
+// lines, then three outline shapes, one after another. Then the game's
+// characters take over. A shape fills in, gets eyes, pops into a square,
+// blinks, winks, or glances round, and hops away to come back somewhere
+// else as a different shape. Clicking the grid makes the next one hop now.
+//
+// The game runs it on CSS animations. Here the same keyframes and easings
+// run off performance.now and requestAnimationFrame, so the recorder's
+// virtual clock drives it frame by frame.
+//
+// Reduced motion: the grid is drawn, one character sits still, and a click
+// steps to the next.
+type Shape = 'circle' | 'square' | 'triangle';
+
+/** Outline paths on a cell, as in the game's GridGlyph. */
+const OUTLINE: Record<Shape, (x: number, y: number, s: number) => string> = {
+  circle: (x, y, s) => `M${x + s / 2} ${y}a${s / 2} ${s / 2} 0 1 1 0 ${s}a${s / 2} ${s / 2} 0 1 1 0-${s}Z`,
+  square: (x, y, s) => `M${x} ${y}h${s}v${s}h-${s}Z`,
+  triangle: (x, y, s) => `M${x + s / 2} ${y}L${x + s} ${y + s}H${x}Z`,
+};
+const SIZE = 3;
+const STEP = 100 / SIZE;
+const lines: string[] = [];
+for (let i = 1; i < SIZE; i++) lines.push(`M${i * STEP} 0V100`, `M0 ${i * STEP}H100`);
+const cellAt = (cell: number, pad: number) => ({ x: (cell % SIZE) * STEP + pad, y: Math.floor(cell / SIZE) * STEP + pad, s: STEP - pad * 2 });
+// The three outlines that trace in, as on the game's home.
+const outlines = (
+  [
+    [0, 'circle'],
+    [4, 'triangle'],
+    [8, 'square'],
+  ] as [number, Shape][]
+).map(([cell, shape]) => {
+  const { x, y, s } = cellAt(cell, STEP * 0.2);
+  return OUTLINE[shape](x, y, s);
+});
+// Every lit face's body, by cell and shape, for the script to pick from.
+const bodies: Record<string, string> = {};
+for (let cell = 0; cell < SIZE * SIZE; cell++) {
+  const { x, y, s } = cellAt(cell, STEP * 0.12);
+  for (const shape of Object.keys(OUTLINE) as Shape[]) bodies[`${cell} ${shape}`] = OUTLINE[shape](x, y, s);
+}
+---
+<div class="cadence-piece" data-cadence>
+  <button class="grid" type="button" aria-label="Next shape" data-grid>
+    <svg viewBox="-1 -1 102 102" fill="none" stroke="currentColor" aria-hidden="true">
+      <rect x="0" y="0" width="100" height="100" stroke-width="0.8" pathLength="1" data-trace="0" />
+      <path d={lines.join('')} stroke-width="0.55" pathLength="1" data-trace="0.25" />
+      <g data-outlines>
+        {outlines.map((d, i) => <path d={d} stroke-width="0.8" stroke-linejoin="round" pathLength="1" data-trace={0.7 + i * 0.25} />)}
+      </g>
+      <g data-face visibility="hidden">
+        <path fill="currentColor" stroke-width="0.8" stroke-linejoin="round" data-body />
+        <g fill="#0b0b0b" stroke="none">
+          <rect data-eye="l" />
+          <rect data-eye="r" />
+        </g>
+      </g>
+    </svg>
+  </button>
+</div>
+
+<script is:inline type="application/json" data-bodies set:html={JSON.stringify(bodies)} />
+
+<style>
+  .cadence-piece {
+    --coral: #ff4f24;
+    --cream: #f1ead8;
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: var(--coral);
+    color: var(--cream);
+  }
+  .grid {
+    width: 300px;
+    height: 300px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .grid:focus-visible {
+    outline: 2px solid var(--cream);
+    outline-offset: 12px;
+    border-radius: 4px;
+  }
+  svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  [data-trace] {
+    stroke-dasharray: 1;
+  }
+</style>
+
+<script>
+  type Shape = 'circle' | 'square' | 'triangle';
+  type Mood = 'blink' | 'wink' | 'glance';
+
+  // Who shows up next, as in the game: always a new square, a new shape,
+  // and its own little move.
+  const HOPS: { cell: number; shape: Shape; mood: Mood }[] = [
+    { cell: 0, shape: 'circle', mood: 'blink' },
+    { cell: 5, shape: 'triangle', mood: 'wink' },
+    { cell: 7, shape: 'square', mood: 'glance' },
+    { cell: 2, shape: 'circle', mood: 'wink' },
+    { cell: 3, shape: 'square', mood: 'blink' },
+    { cell: 8, shape: 'triangle', mood: 'glance' },
+    { cell: 1, shape: 'square', mood: 'wink' },
+    { cell: 6, shape: 'circle', mood: 'glance' },
+    { cell: 4, shape: 'triangle', mood: 'blink' },
+  ];
+  const TRACE = 0.9; // seconds each line takes to draw in
+  const INTRO = 3; // the opening, trace and hold, before the first character
+  const HOP = 3.4; // each character's stay
+  const STEP = 100 / 3;
+
+  // CSS timing functions, solved the way the browser does.
+  function bezier(x1: number, y1: number, x2: number, y2: number) {
+    const at = (a: number, b: number, t: number) => 3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3;
+    return (x: number) => {
+      if (x <= 0 || x >= 1) return x;
+      let lo = 0;
+      let hi = 1;
+      for (let i = 0; i < 24; i++) {
+        const mid = (lo + hi) / 2;
+        if (at(x1, x2, mid) < x) lo = mid;
+        else hi = mid;
+      }
+      return at(y1, y2, (lo + hi) / 2);
+    };
+  }
+  const ease = bezier(0.25, 0.1, 0.25, 1);
+  const inOut = bezier(0.42, 0, 0.58, 1);
+  // A CSS keyframes track: [percent, value] stops, the timing function
+  // applied between each pair, as an animation does.
+  const track = (stops: [number, number][], fn: (x: number) => number) => (p: number) => {
+    const pc = Math.min(100, Math.max(0, p * 100));
+    for (let i = 1; i < stops.length; i++) {
+      const [b, vb] = stops[i];
+      if (pc <= b) {
+        const [a, va] = stops[i - 1];
+        return va + (vb - va) * fn(b === a ? 1 : (pc - a) / (b - a));
+      }
+    }
+    return stops[stops.length - 1][1];
+  };
+  // The game's keyframes (src/styles/app.css), over one character's stay.
+  const hopScale = track([[0, 0.3], [7, 1.12], [11, 1], [90, 1], [100, 0.7]], inOut);
+  const hopFade = track([[0, 0], [7, 1], [11, 1], [90, 1], [100, 0]], inOut);
+  const blink = track([[0, 1], [30, 1], [33, 0.1], [36, 1], [62, 1], [65, 0.1], [68, 1], [100, 1]], ease);
+  const wink = track([[0, 1], [34, 1], [39, 0.1], [57, 0.1], [62, 1], [100, 1]], ease);
+  const tilt = track([[0, 0], [34, 0], [39, -8], [57, -8], [62, 0], [100, 0]], inOut);
+  const glance = track([[0, 0], [20, 0], [28, -0.35], [44, -0.35], [52, 0.35], [70, 0.35], [80, 0], [100, 0]], inOut);
+
+  const root = document.querySelector<HTMLElement>('[data-cadence]');
+  if (root) start(root);
+
+  function start(root: HTMLElement) {
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const bodies: Record<string, string> = JSON.parse(document.querySelector('[data-bodies]')!.textContent!);
+    const traces = [...root.querySelectorAll<SVGGeometryElement>('[data-trace]')].map((el) => ({ el, at: Number(el.dataset.trace) }));
+    const outlines = root.querySelector<SVGGElement>('[data-outlines]')!;
+    const face = root.querySelector<SVGGElement>('[data-face]')!;
+    const body = face.querySelector<SVGPathElement>('[data-body]')!;
+    const eyes = { l: face.querySelector<SVGRectElement>('[data-eye="l"]')!, r: face.querySelector<SVGRectElement>('[data-eye="r"]')! };
+
+    // -1 is the opening trace; 0 and up are the characters.
+    let n = reduce ? 0 : -1;
+    let since = performance.now();
+    let geo = { x: 0, y: 0, s: 0, eyeY: 0, w: 0, h: 0 };
+
+    function enter(next: number) {
+      n = next;
+      const hop = HOPS[Math.max(n, 0) % HOPS.length];
+      outlines.style.display = n < 0 ? '' : 'none';
+      face.setAttribute('visibility', n < 0 ? 'hidden' : 'visible');
+      for (const t of traces) if (t.el.parentNode !== outlines) t.el.style.strokeDashoffset = n < 0 ? '1' : '0';
+      if (n < 0) return;
+      const pad = STEP * 0.12;
+      const x = (hop.cell % 3) * STEP + pad;
+      const y = Math.floor(hop.cell / 3) * STEP + pad;
+      const s = STEP - pad * 2;
+      geo = { x, y, s, eyeY: y + s * (hop.shape === 'triangle' ? 0.56 : 0.38), w: s * 0.12, h: s * 0.22 };
+      body.setAttribute('d', bodies[`${hop.cell} ${hop.shape}`]);
+      for (const [side, ex] of [
+        ['l', 0.3],
+        ['r', 0.58],
+      ] as const) {
+        const e = eyes[side];
+        e.setAttribute('x', String(x + s * ex));
+        e.setAttribute('y', String(geo.eyeY));
+        e.setAttribute('width', String(geo.w));
+        e.setAttribute('height', String(geo.h));
+        e.setAttribute('rx', String(s * 0.06));
+      }
+    }
+
+    // One character at p (0 to 1) through its stay. Under reduced motion it
+    // sits still, as it is mid-stay with its eyes open.
+    function pose(p: number) {
+      const hop = HOPS[n % HOPS.length];
+      const { x, y, s, eyeY, w, h } = geo;
+      const k = reduce ? 1 : hopScale(p);
+      const r = reduce || hop.mood !== 'wink' ? 0 : tilt(p);
+      // Scaled and tilted about the middle of its bottom edge.
+      const ox = x + s / 2;
+      const oy = y + s;
+      face.setAttribute('transform', `translate(${ox} ${oy}) rotate(${r}) scale(${k}) translate(${-ox} ${-oy})`);
+      face.setAttribute('opacity', String(reduce ? 1 : hopFade(p)));
+      for (const side of ['l', 'r'] as const) {
+        const e = eyes[side];
+        const cx = Number(e.getAttribute('x')) + w / 2;
+        const cy = eyeY + h / 2;
+        const sy = reduce ? 1 : hop.mood === 'blink' ? blink(p) : hop.mood === 'wink' && side === 'r' ? wink(p) : 1;
+        const dx = reduce || hop.mood !== 'glance' ? 0 : glance(p) * w;
+        e.setAttribute('transform', `translate(${dx} 0) translate(${cx} ${cy}) scale(1 ${sy}) translate(${-cx} ${-cy})`);
+      }
+    }
+
+    function tick(now: number) {
+      let t = (now - since) / 1000;
+      // Back from a hidden tab: carry on from now rather than replay the gap.
+      if (t > 30) {
+        since = now;
+        t = 0;
+      }
+      if (n < 0) {
+        if (t < INTRO) {
+          for (const { el, at } of traces) el.style.strokeDashoffset = String(1 - inOut(Math.min(1, Math.max(0, (t - at) / TRACE))));
+          requestAnimationFrame(tick);
+          return;
+        }
+        since += INTRO * 1000;
+        t -= INTRO;
+        enter(0);
+      }
+      while (t >= HOP) {
+        since += HOP * 1000;
+        t -= HOP;
+        enter(n + 1);
+      }
+      pose(t / HOP);
+      requestAnimationFrame(tick);
+    }
+
+    // A click: the next character hops on now (or the opening ends).
+    root.querySelector('[data-grid]')!.addEventListener('click', () => {
+      since = performance.now();
+      enter(n + 1);
+      if (reduce) pose(0.5);
+    });
+
+    enter(n);
+    if (reduce) pose(0.5);
+    else requestAnimationFrame(tick);
+  }
+</script>

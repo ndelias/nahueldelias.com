@@ -1,0 +1,234 @@
+---
+// /motion: a globe of loops, after a reference Nahuel liked (a play page
+// where tiles drift across a sphere and grow as they pass the middle). Each
+// tile is a loop of a piece, recorded from its own page by
+// scripts/record-loops.mjs. The globe turns on its own, drag spins it, and a
+// tile opens the piece itself, live, over the globe (src/motion/globe.ts).
+//
+// The pieces (src/motion/art/<id>.astro) are studies, each with its own
+// palette and script, on its own 640x480 page (/motion/<id>/, ./[id].astro).
+// A piece is on the globe when it's listed in src/motion/pieces.ts and has
+// a recording.
+import { getImage } from 'astro:assets';
+import Frame from '../../components/Frame.astro';
+import Base from '../../layouts/Base.astro';
+import { PIECES } from '../../motion/pieces';
+import { COLS, ROWS, spread } from '../../motion/spread';
+
+// Each loop's background colour and the box its moving parts cover
+// (scripts/loop-boxes.mjs), so a tile of any shape shows the whole piece.
+import boxesJson from '../../motion/loops/boxes.json';
+const boxes: Record<string, { bg: string; box: number[] }> = boxesJson;
+const videos = import.meta.glob<string>('../../motion/loops/*.mp4', { query: '?url', import: 'default', eager: true });
+// The stills, the first thing the globe paints: recorded at up to 1920px,
+// shown at about 250px in the middle of a phone's globe and 500px on a wide
+// screen, so 640px of AVIF is plenty (a few KB each, not 40). Only the
+// middle tile's is in the page (and preloaded): globe.ts asks
+// for the rest just after the first paint, so on a phone they don't queue
+// ahead of it. Without JS each tile's still is an image in <noscript>.
+const stills = import.meta.glob<ImageMetadata>('../../motion/loops/*.jpg', { import: 'default', eager: true });
+const still = async (id: string) => (await getImage({ src: stills[`../../motion/loops/${id}.jpg`], width: 640, format: 'avif', quality: 50 })).src;
+
+const loops: { id: string; title: string; video: string; still: string; href: string }[] = await Promise.all(
+  Object.entries(PIECES)
+    .filter(([id]) => videos[`../../motion/loops/${id}.mp4`])
+    .map(async ([id, title]) => ({
+      id,
+      title,
+      video: videos[`../../motion/loops/${id}.mp4`],
+      still: await still(id),
+      href: `/motion/${id}/`,
+    })),
+);
+// Which piece goes in each slot (spread.ts). The first slot starts in the
+// middle, the globe's largest tile, so its still is fetched first.
+const order = spread(loops.length, COLS, ROWS);
+const middle = loops[order[0]];
+---
+<Base
+  title="Motion — Nahuel D'Elias"
+  description="Interaction and motion by Nahuel D'Elias, a product engineer: small pieces on a turning globe, each one live to try."
+  preload={['sans-500', 'mono-400']}
+>
+  {middle && <link slot="head" rel="preload" as="image" type="image/avif" href={middle.still} fetchpriority="high" />}
+  <Frame>
+    <main class="globe-page">
+      <h1 class="visually-hidden">Motion</h1>
+      <div class="globe" data-globe aria-label="Motion pieces">
+        {/* The tiles are placed by globe.ts. Without JS they're a plain grid. */}
+        <ul class="tiles" data-order={order.join(' ')}>
+          {loops.map((l) => (
+            <li class="tile" data-tile data-box={boxes[l.id]?.box.join(' ')} style={boxes[l.id] ? `--bg: ${boxes[l.id].bg}` : undefined} data-id={l.id} data-video={l.video}>
+              <a href={l.href} aria-label={l.title} draggable="false">
+                {/* The still. A tile gets its recording (a <video> beside this)
+                    only when it first plays: most never do, and a video
+                    element in each of the globe's 144 tiles made it slow to
+                    build and to move on a slow phone. */}
+                <img class="media" src={l.id === middle?.id ? l.still : undefined} data-still={l.still} alt="" width="640" height="480" />
+                <noscript><img src={l.still} alt="" width="640" height="480" /></noscript>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+      {/* A tile opens here, over the globe: the piece itself, live, in a
+          frame at its 640x480 size, scaled to fit. The page never changes. */}
+      <dialog class="open" aria-label="Motion piece" data-open>
+        <div class="view" data-view>
+          <iframe title="" data-frame></iframe>
+        </div>
+      </dialog>
+    </main>
+  </Frame>
+</Base>
+
+<script>
+  import '../../motion/globe.ts';
+</script>
+
+<style>
+  /* The header stays above the globe, so its links can be used. */
+  :global(header) {
+    z-index: 300;
+  }
+  .globe-page {
+    position: relative;
+    height: 100vh;
+    height: 100svh;
+    overflow: hidden;
+  }
+  .globe {
+    position: absolute;
+    inset: 0;
+    /* A finger swiping up or down scrolls the page (to the footer); sideways
+       it turns the globe. A mouse drags it either way. */
+    touch-action: pan-y;
+    cursor: grab;
+    user-select: none;
+  }
+  .globe.dragging {
+    cursor: grabbing;
+  }
+  .tiles {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  /* Without JS: a plain grid of stills. */
+  :global(html:not(.js)) .tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: var(--space-16);
+    padding: 120px var(--grid-margin) var(--space-64);
+  }
+  :global(html:not(.js)) .tile .media {
+    display: none;
+  }
+  .tile img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  :global(html.js) .tile {
+    position: absolute;
+    top: 0;
+    left: 0;
+    /* Width and height are set per tile by globe.ts: tiles come in a few shapes. */
+    width: 240px;
+    height: 180px;
+    transform-origin: 50% 50%;
+    will-change: transform, opacity;
+  }
+  .tile a {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 6px;
+    overflow: hidden;
+    /* The piece's own background, round the recording where the tile is
+       wider or taller than it. */
+    background: var(--bg, var(--surface));
+    /* Flat at rest. */
+    box-shadow: 0 0 0 0 var(--frame), 0 0 0 0 transparent, 0 0 0 0 transparent;
+    transition: box-shadow 250ms cubic-bezier(0.2, 0.7, 0.2, 1);
+    --frame: #fff;
+  }
+  :global(html.dark) .tile a {
+    --frame: #2a2825;
+  }
+  /* Pointed at: a white frame and a soft shadow, the same size as ever. */
+  .globe:not(.dragging) .tile a:hover,
+  .tile.picked a {
+    box-shadow:
+      0 0 0 8px var(--frame),
+      0 0 0 9px rgb(0 0 0 / 0.06),
+      0 40px 70px -24px rgb(0 0 0 / 0.32);
+    cursor: pointer;
+  }
+  .tile a:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+  .open {
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    place-items: center;
+    align-content: center;
+    gap: 14px;
+  }
+  .open[open] {
+    display: grid;
+  }
+  .open::backdrop {
+    background: rgb(232 231 227 / 0.82);
+    backdrop-filter: blur(2px);
+  }
+  :global(html.dark) .open::backdrop {
+    background: rgb(22 21 19 / 0.82);
+  }
+  .view {
+    /* The frame's size on screen: as large as fits, 4:3. */
+    --w: min(86vw, calc(76vh * 4 / 3), 1040px);
+    width: var(--w);
+    aspect-ratio: 4 / 3;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 30px 80px -30px rgb(0 0 0 / 0.35);
+  }
+  .view iframe {
+    display: block;
+    width: 640px;
+    height: 480px;
+    border: 0;
+    transform-origin: 0 0;
+    transform: scale(calc(var(--k, 1)));
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .open[open] .view {
+      animation: grow 260ms cubic-bezier(0.2, 0.7, 0.2, 1);
+    }
+    @keyframes grow {
+      from {
+        opacity: 0;
+        transform: scale(0.96);
+      }
+    }
+  }
+  /* In a tile, globe.ts sizes and places the still and the recording
+     (fit), so the whole piece shows whatever the tile's shape. (:global: the
+     recording is made by the script, without this page's scoping class.) */
+  .tile :global(.media) {
+    position: absolute;
+    display: block;
+    max-width: none;
+    object-fit: cover;
+    pointer-events: none;
+  }
+</style>

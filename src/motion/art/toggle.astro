@@ -1,0 +1,295 @@
+---
+// Spring toggle, rebuilt alone: a four-way segmented control on cobalt,
+// nothing else. The white pill's two ends ride separate springs: the end
+// it's heading for gets there first and the other catches up, so it
+// stretches on the way, a little thinner while it does. The labels are
+// printed twice, white on the track and ink on the pill, and the ink copy
+// is clipped to the pill, so a label it passes turns over exactly at its
+// edge.
+//
+// It demonstrates itself with a touch dot (Instrumental, Stems, Vocals,
+// back to Original), then steps aside for real taps or the arrow keys and
+// comes back after a few idle seconds. Everything runs off performance.now
+// and requestAnimationFrame, so the recorder's virtual clock drives it
+// frame by frame and the 5.6s demo loops exactly.
+//
+// Reduced motion: no springs and no demo; the pill moves at once.
+---
+<div class="toggle-piece" data-toggle>
+  <div class="control" data-control role="radiogroup" aria-label="Version">
+    <span class="pill" data-pill aria-hidden="true"></span>
+    <div class="labels light" data-light></div>
+    <div class="labels ink" data-ink aria-hidden="true"></div>
+  </div>
+  <span class="touch" aria-hidden="true" data-touch></span>
+</div>
+
+<style>
+  @font-face {
+    font-family: 'Instrument Sans';
+    font-weight: 500;
+    src: url('../../assets/fonts/instrument-sans-latin-500-normal.woff2') format('woff2');
+  }
+  .toggle-piece {
+    --bg: #2341e6;
+    --track: rgb(255 255 255 / 0.13);
+    --pill: #ffffff;
+    --ink: #10184a;
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: var(--bg);
+    font: 500 19px/1 'Instrument Sans', system-ui, sans-serif;
+    letter-spacing: -0.01em;
+  }
+  .control {
+    position: relative;
+    height: 64px;
+    border-radius: 32px;
+    background: var(--track);
+  }
+  .pill {
+    position: absolute;
+    top: 6px;
+    left: 0;
+    height: 52px;
+    border-radius: 26px;
+    background: var(--pill);
+    box-shadow: 0 6px 18px -6px rgb(8 16 80 / 0.5);
+  }
+  .labels {
+    position: relative;
+    display: flex;
+    height: 100%;
+    padding: 0 6px;
+  }
+  .ink {
+    position: absolute;
+    inset: 0;
+    color: var(--ink);
+    pointer-events: none;
+  }
+  :global(.toggle-piece .labels > *) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    padding: 0 28px;
+    border: 0;
+    border-radius: 26px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    white-space: nowrap;
+  }
+  :global(.toggle-piece .light > button) {
+    color: rgb(255 255 255 / 0.78);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  :global(.toggle-piece .light > button:focus-visible) {
+    outline: 2px solid #fff;
+    outline-offset: -2px;
+  }
+  .touch {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 2;
+    width: 44px;
+    height: 44px;
+    margin: -22px 0 0 -22px;
+    border-radius: 50%;
+    background: rgb(16 24 74 / 0.22);
+    box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.85);
+    opacity: 0;
+    pointer-events: none;
+  }
+</style>
+
+<script>
+  const OPTIONS = ['Original', 'Instrumental', 'Vocals', 'Stems'];
+  const LOOP = 5.6;
+  const IDLE = 3;
+  const DEMO: [number, number][] = [
+    [0.55, 1],
+    [1.7, 3],
+    [2.85, 2],
+    [4.0, 0],
+  ];
+
+  const root = document.querySelector<HTMLElement>('[data-toggle]')!;
+  const control = root.querySelector<HTMLElement>('[data-control]')!;
+  const pill = root.querySelector<HTMLElement>('[data-pill]')!;
+  const light = root.querySelector<HTMLElement>('[data-light]')!;
+  const ink = root.querySelector<HTMLElement>('[data-ink]')!;
+  const touch = root.querySelector<HTMLElement>('[data-touch]')!;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  type Spring = { x: number; v: number; to: number; k: number; c: number };
+  const spring = (x: number, k: number, c: number): Spring => ({ x, v: 0, to: x, k, c });
+  const step = (s: Spring, dt: number) => {
+    if (reduce) {
+      s.x = s.to;
+      s.v = 0;
+      return;
+    }
+    const n = 4;
+    const h = dt / n;
+    for (let i = 0; i < n; i++) {
+      s.v += (-s.k * (s.x - s.to) - s.c * s.v) * h;
+      s.x += s.v * h;
+    }
+  };
+
+  const buttons = OPTIONS.map((label, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute('role', 'radio');
+    b.textContent = label;
+    b.addEventListener('click', () => {
+      stopDemo();
+      choose(i);
+    });
+    light.append(b);
+    const s = document.createElement('span');
+    s.textContent = label;
+    ink.append(s);
+    return b;
+  });
+
+  // The pill's ends; the one leading gets the stiff spring.
+  const FAST: [number, number] = [520, 38];
+  const SLOW: [number, number] = [170, 21];
+  const left = spring(0, ...FAST);
+  const right = spring(0, ...FAST);
+  let current = 0;
+  const box = (i: number) => {
+    const b = buttons[i];
+    return { l: b.offsetLeft, r: b.offsetLeft + b.offsetWidth };
+  };
+
+  function choose(i: number, snap = false) {
+    const { l, r } = box(i);
+    const goingRight = l > left.to;
+    // The end it's heading toward leads; the other trails.
+    [left.k, left.c] = goingRight ? SLOW : FAST;
+    [right.k, right.c] = goingRight ? FAST : SLOW;
+    left.to = l;
+    right.to = r;
+    if (snap) {
+      left.x = l;
+      right.x = r;
+    }
+    current = i;
+    buttons.forEach((b, j) => {
+      b.setAttribute('aria-checked', String(j === i));
+      b.tabIndex = j === i ? 0 : -1;
+    });
+  }
+
+  control.addEventListener('keydown', (e) => {
+    const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+    if (!d) return;
+    e.preventDefault();
+    stopDemo();
+    const i = (current + d + OPTIONS.length) % OPTIONS.length;
+    choose(i);
+    buttons[i].focus();
+  });
+
+  // The demo.
+  let demo = !reduce;
+  let demoClock = 0;
+  let next = 0;
+  let idle = 0;
+  const dotX = spring(0, 260, 28);
+  const dotY = spring(0, 260, 28);
+  const dotOn = spring(0, 400, 34);
+  const dotPress = spring(1, 600, 30);
+  function stopDemo() {
+    demo = false;
+    idle = 0;
+    dotOn.to = 0;
+  }
+  const centre = (i: number) => {
+    const c = control.getBoundingClientRect();
+    const r = root.getBoundingClientRect();
+    const { l, r: rr } = box(i);
+    // Low on the option, so the label stays in sight.
+    return { x: c.left - r.left + (l + rr) / 2 + 18, y: c.top - r.top + 32 + 30 };
+  };
+
+  function frame(dt: number) {
+    if (demo) {
+      demoClock += dt;
+      if (demoClock >= LOOP) {
+        demoClock -= LOOP;
+        next = 0;
+      }
+      // The dot drifts to the next option just before it taps it.
+      const upcoming = DEMO[next];
+      let on = false;
+      if (upcoming && demoClock > upcoming[0] - 0.4) {
+        const p = centre(upcoming[1]);
+        if (dotOn.x < 0.05) {
+          dotX.x = p.x;
+          dotY.x = p.y + 34;
+        }
+        dotX.to = p.x;
+        dotY.to = p.y;
+        on = true;
+      }
+      const prev = DEMO[next - 1];
+      if (prev && demoClock < prev[0] + 0.35) on = true;
+      while (next < DEMO.length && DEMO[next][0] <= demoClock) {
+        choose(DEMO[next][1]);
+        dotPress.x = 0.8;
+        next++;
+      }
+      dotOn.to = on ? 1 : 0;
+    } else if (!reduce) {
+      idle += dt;
+      if (idle > IDLE && current === 0) {
+        demo = true;
+        demoClock = 0;
+        next = 0;
+      }
+    }
+
+    for (const s of [left, right, dotX, dotY, dotOn, dotPress]) step(s, dt);
+
+    const l = left.x;
+    const r = Math.max(right.x, l + 40);
+    const settled = box(current);
+    // Stretched, it thins a little.
+    const stretch = Math.max(0, r - l - (settled.r - settled.l));
+    const h = 52 - Math.min(10, stretch * 0.06);
+    pill.style.left = `${l.toFixed(2)}px`;
+    pill.style.width = `${(r - l).toFixed(2)}px`;
+    pill.style.top = `${(32 - h / 2).toFixed(2)}px`;
+    pill.style.height = `${h.toFixed(2)}px`;
+    pill.style.borderRadius = `${(h / 2).toFixed(2)}px`;
+    ink.style.clipPath = `inset(${(32 - h / 2).toFixed(2)}px calc(100% - ${r.toFixed(2)}px) ${(32 - h / 2).toFixed(2)}px ${l.toFixed(2)}px round ${(h / 2).toFixed(2)}px)`;
+
+    const on = Math.max(0, Math.min(1, dotOn.x));
+    touch.style.opacity = (on * (demo ? 1 : 0)).toFixed(3);
+    touch.style.transform = `translate(${dotX.x.toFixed(2)}px, ${dotY.x.toFixed(2)}px) scale(${(dotPress.x * (0.8 + 0.2 * on)).toFixed(3)})`;
+  }
+
+  let then = performance.now();
+  function tick(now: number) {
+    const dt = Math.min(0.05, (now - then) / 1000);
+    then = now;
+    frame(dt);
+    requestAnimationFrame(tick);
+  }
+  document.fonts.load("500 19px 'Instrument Sans'").then(() => {
+    choose(0, true);
+    frame(0);
+    then = performance.now();
+    requestAnimationFrame(tick);
+  });
+</script>
