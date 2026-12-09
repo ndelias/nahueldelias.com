@@ -22,7 +22,7 @@
 //
 // The words are his (lib/home.ts and the homepage's saved text).
 import Icon from '../Icon.astro';
-import { Image } from 'astro:assets';
+import { Image, getImage } from 'astro:assets';
 import photo from '../../assets/about/photo.webp';
 import flag from '../../assets/about/gallery/flag.jpg';
 import hills from '../../assets/about/gallery/hills.jpg';
@@ -43,6 +43,11 @@ const SHOTS = [
   { src: street, tone: 'blue', alt: 'Nahuel walking up a street' },
 ];
 const { text } = settingsFor('split-lead', SPLIT_LEAD);
+// The photos after the first are behind it until they take their turn, so
+// they wait for the page to load (data-src, set by the script below) and
+// leave the first round trips to the fonts the top of the page is set in.
+const SHOT_SIZES = '(max-width: 899px) 60vw, 300px';
+const held = await Promise.all(SHOTS.slice(1).map((s) => getImage({ src: s.src, widths: [216, 431], sizes: SHOT_SIZES, format: 'avif' })));
 const byId = Object.fromEntries(work().map((w) => [w.entry.id.split('/').pop(), w]));
 
 // The statement, with vers1ons linked where he names it.
@@ -70,8 +75,9 @@ const CLOSE = 'Get in touch';
         <span class="block" aria-hidden="true"></span>
         <span class="marks" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
         <button class="frame" type="button" aria-label="Next photo" data-pxt>
-          {SHOTS.map((s, i) => (
-            <Image class:list={['shot', { on: i === 0 }]} data-tone={s.tone} src={s.src} alt={s.alt} widths={[216, 431]} sizes="(max-width: 899px) 60vw, 300px" format="avif" loading={i === 0 ? 'eager' : 'lazy'} />
+          <Image class="shot on" data-tone={SHOTS[0].tone} src={SHOTS[0].src} alt={SHOTS[0].alt} widths={[216, 431]} sizes={SHOT_SIZES} format="avif" loading="eager" />
+          {held.map((h, i) => (
+            <img class="shot" data-tone={SHOTS[i + 1].tone} data-src={h.src} data-srcset={h.srcSet.attribute} sizes={SHOT_SIZES} width={h.attributes.width} height={h.attributes.height} alt={SHOTS[i + 1].alt} decoding="async" />
           ))}
           <img class="lens" alt="" aria-hidden="true" data-tone={SHOTS[0].tone} />
           <canvas aria-hidden="true"></canvas>
@@ -183,174 +189,6 @@ const CLOSE = 'Get in touch';
     <p class="fine mono"><span><Icon name="copyright" label="Copyright" /> 2026 Nahuel D'Elias</span><span>{EMAIL.href.replace('mailto:', '')}</span></p>
   </section>
 </main>
-
-<script>
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const fine = matchMedia('(pointer: fine)').matches;
-
-  // The pointer, for the pixel circles: through the name and "Get in
-  // touch", the photo, and the suit.
-  if (fine && !reduce) {
-    for (const el of document.querySelectorAll<HTMLElement>('[data-pxt]')) {
-      el.addEventListener('pointermove', (e) => {
-        const r = el.getBoundingClientRect();
-        el.style.setProperty('--x', `${e.clientX - r.left}px`);
-        el.style.setProperty('--y', `${e.clientY - r.top}px`);
-      });
-      // Armed on the first visit of the pointer, and from then on.
-      el.addEventListener('pointerenter', () => el.classList.add('hot', 'armed'));
-      el.addEventListener('pointerleave', () => el.classList.remove('hot'));
-    }
-  }
-
-  // Pixels in a duotone: the picture shrunk to `cols` across, each pixel's
-  // lightness cut to five steps between the tone's dark and light.
-  type RGB = number[];
-  const hex = (h: string): RGB => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16));
-  const TONES: Record<string, [RGB, RGB]> = {
-    red: [hex('#d4452c'), hex('#f2f1ed')],
-    blue: [hex('#1f4c9e'), hex('#f2f1ed')],
-    yellow: [hex('#1b1a18'), hex('#f6c800')],
-  };
-  const ramp = ([a, b]: [RGB, RGB], t: number) => a.map((v, j) => v + (b[j] - v) * t);
-  const scratch = document.createElement('canvas');
-  const sg = scratch.getContext('2d', { willReadFrequently: true })!;
-  const pixels = (cv: HTMLCanvasElement, img: HTMLImageElement, cols: number, tone: [RGB, RGB]) => {
-    if (!img.complete || !img.naturalWidth) return false;
-    const W = cv.clientWidth, H = cv.clientHeight;
-    if (!W || !H) return false;
-    const rows = Math.max(1, Math.round((cols * H) / W));
-    scratch.width = cols; scratch.height = rows;
-    // Cover the box, as object-fit does.
-    const s = Math.max(cols / img.naturalWidth, rows / img.naturalHeight);
-    const w = img.naturalWidth * s, h = img.naturalHeight * s;
-    sg.drawImage(img, (cols - w) / 2, (rows - h) / 2, w, h);
-    const d = sg.getImageData(0, 0, cols, rows), c = d.data;
-    for (let p = 0; p < c.length; p += 4) {
-      const l = (0.2126 * c[p] + 0.7152 * c[p + 1] + 0.0722 * c[p + 2]) / 255;
-      const out = ramp(tone, Math.round(l * 4) / 4);
-      c[p] = out[0]; c[p + 1] = out[1]; c[p + 2] = out[2];
-    }
-    sg.putImageData(d, 0, 0);
-    if (cv.width !== W * 2) { cv.width = W * 2; cv.height = H * 2; }
-    const g = cv.getContext('2d')!;
-    g.imageSmoothingEnabled = false;
-    g.drawImage(scratch, 0, 0, cols, rows, 0, 0, cv.width, cv.height);
-    return true;
-  };
-
-  // The photos take turns, held while the pointer is on them; a click moves
-  // to the next. Each arrives as big pixels in its own duotone that sharpen
-  // into the photo.
-  const fig = document.querySelector<HTMLElement>('[data-portrait]');
-  if (fig) {
-    const frame = fig.querySelector<HTMLButtonElement>('.frame')!;
-    const shots = [...fig.querySelectorAll<HTMLImageElement>('.shot')];
-    const lens = fig.querySelector<HTMLImageElement>('.lens')!;
-    const canvas = fig.querySelector('canvas')!;
-    let i = 0, timer = 0, step = 0;
-    const root = fig.closest<HTMLElement>('.ab')!;
-    const swap = (to: number) => {
-      shots[i].classList.remove('on');
-      i = (to + shots.length) % shots.length;
-      shots[i].classList.add('on');
-      fig.dataset.tone = shots[i].dataset.tone;
-      lens.dataset.tone = shots[i].dataset.tone;
-      lens.src = shots[i].currentSrc || shots[i].src;
-      root.style.setProperty('--tone', `var(--${{ red: 'art-red', blue: 'art-blue', yellow: 'yellow' }[shots[i].dataset.tone!]})`);
-      fig.classList.remove('turn');
-      void fig.offsetWidth;
-      fig.classList.add('turn');
-    };
-    // A change: the photo breaks into pixels and the next one sharpens out
-    // of them, quickly (about a third of a second in all).
-    const OUT = [34, 16, 8, 5], IN = [5, 8, 16, 34];
-    const toneOf = (img: HTMLImageElement) => TONES[img.dataset.tone!];
-    const show = (to: number, quiet = false) => {
-      clearTimeout(step);
-      if (quiet || reduce) {
-        delete fig.dataset.px;
-        return swap(to);
-      }
-      const from = shots[i];
-      let s = 0;
-      const into = () => {
-        if (s < IN.length && pixels(canvas, shots[i], IN[s], toneOf(shots[i]))) {
-          s++;
-          step = window.setTimeout(into, 35);
-        } else delete fig.dataset.px;
-      };
-      const out = () => {
-        if (s < OUT.length && pixels(canvas, from, OUT[s], toneOf(from))) {
-          fig.dataset.px = '';
-          s++;
-          step = window.setTimeout(out, 35);
-        } else {
-          swap(to);
-          s = 0;
-          into();
-        }
-      };
-      out();
-    };
-    // The flip: six photos flick past at their own tilts, a slice of each
-    // knocked sideways, then it lands on the next one.
-    let flipping = false;
-    const flip = () => {
-      if (flipping || reduce) return show(i + 1);
-      flipping = true;
-      clearTimeout(step);
-      delete fig.dataset.px;
-      fig.classList.add('flipping');
-      const to = i + 1;
-      let k = 0;
-      const rnd = (a: number, b: number) => (a + Math.random() * (b - a)).toFixed(1);
-      const tick = () => {
-        if (k < 6) {
-          show(to + 1 + k, true);
-          fig.style.setProperty('--flip-tilt', `${rnd(-9, 5)}deg`);
-          fig.style.setProperty('--s1', `${rnd(20, 60)}%`);
-          fig.style.setProperty('--s2', `${rnd(15, 40)}%`);
-          fig.style.setProperty('--sx', `${rnd(-18, 18)}px`);
-          k++;
-          window.setTimeout(tick, 75);
-        } else {
-          fig.classList.remove('flipping');
-          show(to, true);
-          flipping = false;
-        }
-      };
-      tick();
-    };
-    lens.src = shots[0].currentSrc || shots[0].src;
-    shots[0].addEventListener('load', () => (lens.src = shots[0].currentSrc), { once: true });
-    const play = () => {
-      clearInterval(timer);
-      if (!reduce) timer = window.setInterval(() => !document.hidden && show(i + 1), 3800);
-    };
-    frame.addEventListener('click', flip);
-    fig.addEventListener('pointerenter', (e) => {
-      clearInterval(timer);
-      if (e.pointerType === 'mouse') flip();
-    });
-    fig.addEventListener('pointerleave', play);
-    // Shots after the first load lazily: fetch them once the page is idle.
-    requestIdleCallback?.(() => shots.forEach((s) => (s.loading = 'eager')));
-    play();
-  }
-
-  // The suit, as pixel art in the blue duotone; pointed at, the photo
-  // shows through in a circle (CSS).
-  const px = document.querySelector<HTMLElement>('[data-pixel]');
-  if (px) {
-    const img = px.querySelector('img')!;
-    const cv = px.querySelector('canvas')!;
-    const render = () => pixels(cv, img, 36, TONES.blue);
-    img.loading = 'eager';
-    img.complete ? render() : img.addEventListener('load', render, { once: true });
-    addEventListener('resize', render);
-  }
-</script>
 
 <style is:global>
   @property --r {
@@ -888,7 +726,6 @@ const CLOSE = 'Get in touch';
     font-size: var(--text-mono);
     letter-spacing: var(--tracking-mono);
   }
-
 
   /* The Bauhaus colours, as blocks and shapes only. */
   .shape {

@@ -30,11 +30,15 @@ async function open(options = {}) {
   await page.goto(server.origin + '/about/', { waitUntil: 'load' });
   return { ctx, page };
 }
+// The behaviours load after the first paint (src/scripts/about.ts); the
+// first thing they do is load the photos held back until then.
+const ready = (page) => page.waitForFunction(() => !document.querySelector('[data-portrait] img[data-src]'));
 
 test('without JS: the name, the first photo, and every section read plainly; Get in touch emails him', async () => {
   const { ctx, page } = await open({ javaScriptEnabled: false });
   const state = await page.evaluate(() => ({
     h1: document.querySelector('h1').getAttribute('aria-label'),
+    held: document.querySelectorAll('[data-portrait] img[data-src]:not([src])').length,
     photo: (() => {
       const on = document.querySelector('[data-portrait] .shot.on');
       return on && getComputedStyle(on).opacity === '1' && on.checkVisibility();
@@ -48,6 +52,7 @@ test('without JS: the name, the first photo, and every section read plainly; Get
   }));
   assert.deepEqual(state, {
     h1: "Nahuel D'Elias",
+    held: 4,
     photo: true,
     stats: 3,
     sections: ['About me', 'Start with', 'How I think about product', 'Experience', 'Education'],
@@ -64,6 +69,7 @@ test('without JS: the name, the first photo, and every section read plainly; Get
 
 test('a click on the photo shows the next one, and the colour follows it', async () => {
   const { ctx, page } = await open({ reducedMotion: 'reduce' });
+  await ready(page);
   const state = () => page.evaluate(() => ({ alt: document.querySelector('[data-portrait] .shot.on').alt, tone: document.querySelector('[data-portrait]').dataset.tone }));
   const first = await state();
   await page.click('[data-portrait] .frame');
@@ -77,6 +83,7 @@ test('the name in pixels: hidden until the pointer first comes (out of the large
   const { ctx, page } = await open();
   const ghosts = () => page.evaluate(() => [...document.querySelectorAll('h1.name .ghost')].map((g) => getComputedStyle(g).visibility));
   assert.deepEqual(await ghosts(), ['hidden', 'hidden']);
+  await ready(page);
   const box = await page.locator('h1.name').boundingBox();
   await page.mouse.move(box.x + box.width / 3, box.y + box.height / 2);
   assert.deepEqual(await ghosts(), ['visible', 'visible']);
