@@ -73,6 +73,17 @@ test('a click on the photo shows the next one, and the colour follows it', async
   await ctx.close();
 });
 
+test('the name in pixels: hidden until the pointer first comes (out of the largest paint), then a circle at the pointer', async () => {
+  const { ctx, page } = await open();
+  const ghosts = () => page.evaluate(() => [...document.querySelectorAll('h1.name .ghost')].map((g) => getComputedStyle(g).visibility));
+  assert.deepEqual(await ghosts(), ['hidden', 'hidden']);
+  const box = await page.locator('h1.name').boundingBox();
+  await page.mouse.move(box.x + box.width / 3, box.y + box.height / 2);
+  assert.deepEqual(await ghosts(), ['visible', 'visible']);
+  await page.waitForFunction(() => parseFloat(getComputedStyle(document.querySelector('h1.name')).getPropertyValue('--r')) > 100);
+  await ctx.close();
+});
+
 test('the resume opens in a new tab; it is served as a PDF', async () => {
   const { ctx, page } = await open();
   const links = await page.evaluate(() => [...document.querySelectorAll('.ab a[href$=".pdf"]')].map((a) => a.target));

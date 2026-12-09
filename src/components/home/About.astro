@@ -197,7 +197,8 @@ const CLOSE = 'Get in touch';
         el.style.setProperty('--x', `${e.clientX - r.left}px`);
         el.style.setProperty('--y', `${e.clientY - r.top}px`);
       });
-      el.addEventListener('pointerenter', () => el.classList.add('hot'));
+      // Armed on the first visit of the pointer, and from then on.
+      el.addEventListener('pointerenter', () => el.classList.add('hot', 'armed'));
       el.addEventListener('pointerleave', () => el.classList.remove('hot'));
     }
   }
@@ -842,9 +843,16 @@ const CLOSE = 'Get in touch';
   [data-pxt] :is(.txt, .ghost) {
     transition: --r 200ms var(--ease);
   }
-  [data-pxt] .txt {
+  /* Until the pointer first comes (.armed), the words are plain and the
+     pixel copies hidden. A mask, even one that shows nothing, doesn't keep
+     text out of the largest paint; the filtered copy behind it counted as
+     the name and painted up to half a second late. */
+  [data-pxt].armed .txt {
     -webkit-mask: radial-gradient(circle var(--r) at var(--x, 50%) var(--y, 50%), transparent 45%, #000 85%);
     mask: radial-gradient(circle var(--r) at var(--x, 50%) var(--y, 50%), transparent 45%, #000 85%);
+  }
+  [data-pxt]:not(.armed) .ghost {
+    visibility: hidden;
   }
   .ghost {
     position: absolute;
