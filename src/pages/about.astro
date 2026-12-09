@@ -1,0 +1,17 @@
+---
+// /about: Nahuel, not all of the work (src/components/home/About.astro),
+// chosen in the design lab on 2026-12-08. It closes on its own "Get in
+// touch", so no site footer. Its largest paint is the bio, in Instrument
+// Sans 400, so that's preloaded with the name's 500.
+import AfterLoad from '../components/AfterLoad.astro';
+import Frame from '../components/Frame.astro';
+import About from '../components/home/About.astro';
+import Base from '../layouts/Base.astro';
+import behaviour from '../scripts/about.ts?worker&url';
+---
+<Base title="About — Nahuel D'Elias" description="Nahuel D'Elias, a product engineer: how he works, what he's built, and where to start." preload={['sans-400', 'sans-500']}>
+  <Frame footer={false}>
+    <About />
+  </Frame>
+  <AfterLoad src={behaviour} />
+</Base>

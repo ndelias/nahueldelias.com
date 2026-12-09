@@ -55,7 +55,7 @@ test('every piece is a tile with a still, a recording, and its own page; Motion 
     assert.match(own, /<meta name="robots" content="noindex"/, `${id}: its page is indexed`);
   }
   assert.doesNotMatch(html, /name="robots"/, 'the globe is noindexed');
-  for (const page of ['index.html', 'work/index.html', 'motion/index.html', 'work/vers1ons/index.html']) {
+  for (const page of ['index.html', 'about/index.html', 'motion/index.html', 'work/vers1ons/index.html']) {
     assert.match(await readFile(join(DIST, page), 'utf8'), /<a href="\/motion"/, `no Motion link on ${page}`);
   }
   assert.ok(!existsSync(join(DIST, 'motion/2')), 'the old sheet’s second page is still built');

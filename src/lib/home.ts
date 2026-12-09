@@ -40,6 +40,29 @@ export const work = () =>
     kicker: [entryNumber(entry), SECTION_LABELS[entry.collection], entryYears(entry)].join(' · '),
   }));
 
+// The Works cards (2026-12-08): under each title, what the project is and
+// what Nahuel did on it, as he set them. Disciplines use the site's own set
+// (DISCIPLINES in lib/model.ts).
+export const WORK_META: Record<string, { category: string; did: string[] }> = {
+  vers1ons: { category: 'Music licensing marketplace', did: ['Product', 'Design', 'Frontend', 'Backend'] },
+  vera: { category: 'Developer tool', did: ['Product', 'Design', 'Frontend', 'Backend'] },
+  cadence: { category: 'Daily game', did: ['Product', 'Design', 'Frontend'] },
+  bespoke: { category: 'Artisan marketplace', did: ['Product', 'Design'] },
+};
+
+// About's "Start with": two projects and why, in his words (2026-12-08).
+export const START = [
+  { id: 'vers1ons', why: 'Where I lead product, design, and code for music licensing and distribution.' },
+  { id: 'vera', why: 'A review agent for AI-written code, built alone from the research to the release.' },
+];
+
+// About's numbers, his own (the entries' impact and his Ignite line).
+export const STATS = [
+  { value: '200+', label: 'beta users on vers1ons' },
+  { value: '329', label: 'pull requests merged' },
+  { value: '50+', label: 'students mentored' },
+];
+
 export const RESUME = '/nahuel-delias-resume.pdf';
 export const LINKS = [
   { label: 'LinkedIn', href: 'https://www.linkedin.com/in/nahuel-d-elias' },

@@ -1,0 +1,916 @@
+---
+// The About page (/about), chosen in the design lab on 2026-12-08 (round 6,
+// src/lab/home/v2/About.astro), after a designer's site Nahuel saved
+// (.claude/inspiration/about-reference-2026-12-08.*). About him, not all of
+// the work: his name huge beside his photos, a line and his numbers, then
+// rows (a label left, the content right): about me, two projects to start
+// with, how he thinks about product, experience, and education, closing on
+// a big "Get in touch".
+//
+// In the site's Bauhaus colours (--art-red, --art-blue, --yellow): his
+// photos as duotones, blocks behind them, bars over the numbers, a shape
+// on each label. Blocks, shapes, and pixels, never text.
+//
+// Behaviour: the photos take turns in the frame, each change breaking into
+// pixels in its duotone and sharpening out of them (about a third of a
+// second). Pointed at, they flick past folded at their own tilts, as in the
+// reference, and a lens shows the photo in big pixels at the pointer. His
+// name and "Get in touch" break into two-tone pixels under the pointer, in
+// the colour of the photo on show. The suit, by Education, is pixel art in
+// the blue duotone; the photo shows through at the pointer. Each step of
+// how he thinks opens on a push-down. Still under reduced motion.
+//
+// The words are his (lib/home.ts and the homepage's saved text).
+import Icon from '../Icon.astro';
+import { Image, getImage } from 'astro:assets';
+import photo from '../../assets/about/photo.webp';
+import flag from '../../assets/about/gallery/flag.jpg';
+import hills from '../../assets/about/gallery/hills.jpg';
+import street from '../../assets/about/gallery/street.jpg';
+import suit from '../../assets/about/gallery/suit.jpg';
+import windowShot from '../../assets/about/gallery/window.jpg';
+import { EDUCATION, EXPERIENCE, LEADERSHIP, LINKS, RESUME, START, STATS, STEPS, WORK_META, work } from '../../lib/home';
+import { settingsFor } from '../../lib/layout-settings';
+import { SPLIT_LEAD } from './split-lead';
+
+// His photos (2026-12-08), each with the colour its duotone and the block
+// behind it take. They take turns in the frame.
+const SHOTS = [
+  { src: photo, tone: 'red', alt: "Nahuel D'Elias" },
+  { src: hills, tone: 'blue', alt: 'Nahuel looking out over the hills' },
+  { src: flag, tone: 'yellow', alt: 'Nahuel in a grey hoodie' },
+  { src: windowShot, tone: 'red', alt: 'Nahuel leaning on a window ledge at night' },
+  { src: street, tone: 'blue', alt: 'Nahuel walking up a street' },
+];
+const { text } = settingsFor('split-lead', SPLIT_LEAD);
+// The photos after the first are behind it until they take their turn, so
+// they wait for the page to load (data-src, set by the script below) and
+// leave the first round trips to the fonts the top of the page is set in.
+const SHOT_SIZES = '(max-width: 899px) 60vw, 300px';
+const held = await Promise.all(SHOTS.slice(1).map((s) => getImage({ src: s.src, widths: [216, 431], sizes: SHOT_SIZES, format: 'avif' })));
+const byId = Object.fromEntries(work().map((w) => [w.entry.id.split('/').pop(), w]));
+
+// The statement, with vers1ons linked where he names it.
+const [before, after] = text.statement.split(/vers1ons(.*)/s);
+const EMAIL = LINKS.find((l) => l.href.startsWith('mailto:'))!;
+const CLOSE = 'Get in touch';
+---
+<main class="ab">
+  <svg class="defs" aria-hidden="true" focusable="false">
+    {/* Duotones: shadows in the colour, lights in the paper (yellow: ink to
+        yellow). Pixels: a dot sampled per cell, grown to fill it. */}
+    <filter id="duo-red" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="0" /><feComponentTransfer><feFuncR type="table" tableValues="0.831 0.949" /><feFuncG type="table" tableValues="0.271 0.945" /><feFuncB type="table" tableValues="0.173 0.929" /></feComponentTransfer></filter>
+    <filter id="duo-blue" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="0" /><feComponentTransfer><feFuncR type="table" tableValues="0.122 0.949" /><feFuncG type="table" tableValues="0.298 0.945" /><feFuncB type="table" tableValues="0.62 0.929" /></feComponentTransfer></filter>
+    <filter id="duo-yellow" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="0" /><feComponentTransfer><feFuncR type="table" tableValues="0.106 0.965" /><feFuncG type="table" tableValues="0.102 0.784" /><feFuncB type="table" tableValues="0.094 0" /></feComponentTransfer></filter>
+    <filter id="px-a" x="0" y="0" width="100%" height="100%"><feFlood x="7" y="7" width="2" height="2" /><feComposite width="16" height="16" /><feTile result="t" /><feComposite in="SourceGraphic" in2="t" operator="in" /><feMorphology operator="dilate" radius="7" /></filter>
+    <filter id="px-b" x="0" y="0" width="100%" height="100%"><feFlood x="3" y="3" width="2" height="2" /><feComposite width="8" height="8" /><feTile result="t" /><feComposite in="SourceGraphic" in2="t" operator="in" /><feMorphology operator="dilate" radius="3" /></filter>
+  </svg>
+  <section class="top">
+    <div class="intro">
+      <p class="kicker mono"><span>Product engineer</span><span>About</span></p>
+      <h1 class="name" data-pxt aria-label="Nahuel D'Elias"><span class="txt"><span>Nahuel</span><span>D'Elias</span></span><span class="ghost a" aria-hidden="true"><span>Nahuel</span><span>D'Elias</span></span><span class="ghost b" aria-hidden="true"><span>Nahuel</span><span>D'Elias</span></span></h1>
+    </div>
+    <div class="photo-col">
+      <figure class="portrait" data-portrait data-tone={SHOTS[0].tone}>
+        <span class="block" aria-hidden="true"></span>
+        <span class="marks" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <button class="frame" type="button" aria-label="Next photo" data-pxt>
+          <Image class="shot on" data-tone={SHOTS[0].tone} src={SHOTS[0].src} alt={SHOTS[0].alt} widths={[216, 431]} sizes={SHOT_SIZES} format="avif" loading="eager" />
+          {held.map((h, i) => (
+            <img class="shot" data-tone={SHOTS[i + 1].tone} data-src={h.src} data-srcset={h.srcSet.attribute} sizes={SHOT_SIZES} width={h.attributes.width} height={h.attributes.height} alt={SHOTS[i + 1].alt} decoding="async" />
+          ))}
+          <img class="lens" alt="" aria-hidden="true" data-tone={SHOTS[0].tone} />
+          <canvas aria-hidden="true"></canvas>
+        </button>
+      </figure>
+      <p class="bio">{text.line}</p>
+      <ul class="stats">
+        {STATS.map((s) => <li><b>{s.value}</b><span>{s.label}</span></li>)}
+      </ul>
+    </div>
+  </section>
+
+  <section class="row">
+    <h2 class="label mono"><span class="rule" aria-hidden="true"></span><span class="shape circle blue" aria-hidden="true"></span>About me</h2>
+    <div class="body">
+      <p class="statement">{before}<a href="/work/vers1ons/">vers1ons</a>{after}</p>
+      <ul class="links">
+        <li><a href={RESUME} target="_blank" rel="noopener">Resume</a></li>
+        {LINKS.map((l) => <li><a href={l.href} {...(l.href.startsWith('http') ? { target: '_blank', rel: 'noopener' } : {})}>{l.label}</a></li>)}
+      </ul>
+    </div>
+  </section>
+
+  <section class="row">
+    <h2 class="label mono"><span class="rule" aria-hidden="true"></span><span class="shape square red" aria-hidden="true"></span>Start with</h2>
+    <ul class="body picks">
+      {START.map(({ id, why }) => {
+        const w = byId[id];
+        return w && (
+          <li>
+            <a class="pick" href={w.href}>
+              <span class="t">{w.entry.data.title}</span>
+              <span class="why">{why}</span>
+              <span class="cat">{WORK_META[id]?.category}</span>
+            </a>
+          </li>
+        );
+      })}
+    </ul>
+  </section>
+
+  <section class="row">
+    <h2 class="label mono"><span class="rule" aria-hidden="true"></span><span class="shape triangle yellow" aria-hidden="true"></span>How I think about product</h2>
+    <ol class="body steps">
+      {STEPS.map((s, i) => (
+        <li>
+          <details>
+            <summary>
+              <span class="no mono">{String(i + 1).padStart(2, '0')}</span>
+              <span class="st">{s.title}</span>
+              <span class="plus" aria-hidden="true"></span>
+            </summary>
+            <div class="open"><p>{text[`step-${i + 1}`] ?? s.line}</p></div>
+          </details>
+        </li>
+      ))}
+    </ol>
+  </section>
+
+  <section class="row">
+    <h2 class="label mono"><span class="rule" aria-hidden="true"></span><span class="shape circle blue" aria-hidden="true"></span>Experience</h2>
+    <ul class="body jobs">
+      {EXPERIENCE.map((e) => (
+        <li>
+          <p class="job">
+            <span class="where">{e.href ? <a href={e.href}>{e.where}</a> : e.where}</span>
+            <span class="role mono">{e.role}</span>
+            <span class="line" aria-hidden="true"></span>
+            <span class="when mono">{e.when.replace('now', 'Now')}</span>
+          </p>
+          <p class="what">{e.line}</p>
+        </li>
+      ))}
+      <li>
+        <p class="job">
+          <span class="where">{LEADERSHIP.where}</span>
+          <span class="role mono">{LEADERSHIP.role}</span>
+          <span class="line" aria-hidden="true"></span>
+          <span class="when mono">{LEADERSHIP.when.replace('now', 'Now')}</span>
+        </p>
+        <p class="what">{LEADERSHIP.line}</p>
+      </li>
+    </ul>
+  </section>
+
+  <section class="row">
+    <h2 class="label mono"><span class="rule" aria-hidden="true"></span><span class="shape square red" aria-hidden="true"></span>Education</h2>
+    <div class="body jobs edu">
+      <p class="job">
+        <span class="where">{EDUCATION.where}</span>
+        <span class="role mono">{EDUCATION.role}</span>
+      </p>
+      <figure class="px" data-pixel data-pxt>
+        <Image src={suit} alt="Nahuel at graduation, in a black blazer and stole" widths={[240, 480]} sizes="240px" format="avif" loading="lazy" />
+        <canvas aria-hidden="true"></canvas>
+      </figure>
+    </div>
+  </section>
+
+  <section class="close">
+    <a class="big" href={EMAIL.href} data-pxt aria-label={`${CLOSE}: email Nahuel`}>
+      <span class="txt">{CLOSE}</span><span class="ghost a" aria-hidden="true">{CLOSE}</span><span class="ghost b" aria-hidden="true">{CLOSE}</span>
+    </a>
+    <ul class="links">
+      <li><a href={EMAIL.href}>Email</a></li>
+      {LINKS.filter((l) => l !== EMAIL).map((l) => <li><a href={l.href} target="_blank" rel="noopener">{l.label}</a></li>)}
+      <li><a href={RESUME} target="_blank" rel="noopener">Resume</a></li>
+    </ul>
+    <p class="fine mono"><span><Icon name="copyright" label="Copyright" /> 2026 Nahuel D'Elias</span><span>{EMAIL.href.replace('mailto:', '')}</span></p>
+  </section>
+</main>
+
+<style is:global>
+  @property --r {
+    syntax: '<length>';
+    inherits: true;
+    initial-value: 0px;
+  }
+</style>
+
+<style>
+  .ab {
+    --tone: var(--art-red);
+    --label-col: minmax(0, 3fr);
+    --body-col: minmax(0, 9fr);
+    padding: 0 var(--frame-inset);
+  }
+
+  /* The top, on the footer's grey: the name huge on two lines; the
+     portrait, bio and numbers beside it. */
+  .top {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: var(--space-48);
+    margin-inline: calc(-1 * var(--frame-inset));
+    padding: 128px var(--frame-inset) var(--space-64);
+    background: var(--surface);
+    box-shadow: 0 -160px 0 var(--surface);
+  }
+  .intro {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+  }
+  .kicker {
+    display: flex;
+    justify-content: space-between;
+    max-width: 32rem;
+    margin: 0 0 var(--space-16);
+    color: var(--muted);
+    font-size: var(--text-mono);
+    letter-spacing: var(--tracking-mono);
+    text-transform: uppercase;
+  }
+  .name {
+    display: grid;
+    margin: 0;
+    font-size: clamp(3.5rem, 1rem + 8.4vw, 9.5rem);
+    font-weight: var(--weight-medium);
+    line-height: 0.92;
+    letter-spacing: -0.05em;
+  }
+  .name {
+    position: relative;
+  }
+  .name :is(.txt, .ghost) {
+    display: grid;
+  }
+  .name :is(.txt, .ghost) > span:last-child {
+    padding-left: 0.6em;
+  }
+  .photo-col {
+    display: grid;
+    align-content: end;
+    gap: var(--space-24);
+  }
+
+  /* The portrait in crop marks, tipped a few degrees; pointed at, it
+     straightens and the marks close in. */
+  .portrait {
+    --tilt: -4deg;
+    position: relative;
+    width: min(100%, 300px);
+    margin: 0 0 var(--space-16) auto;
+    aspect-ratio: 431 / 480;
+  }
+  .frame {
+    position: absolute;
+    inset: 14%;
+    overflow: hidden;
+    rotate: var(--tilt);
+    padding: 0;
+    border: 0;
+    background: var(--surface);
+    outline: 1px solid var(--ink);
+    outline-offset: 6px;
+    cursor: pointer;
+    transition: rotate 620ms cubic-bezier(0.34, 1.45, 0.5, 1);
+  }
+  .frame:focus-visible {
+    outline: var(--focus-ring);
+  }
+  .frame img,
+  .frame canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .frame canvas {
+    opacity: 0;
+    image-rendering: pixelated;
+    transition: opacity 80ms linear;
+  }
+  .portrait[data-px] canvas {
+    opacity: 1;
+  }
+  .portrait[data-px] img {
+    opacity: 0 !important;
+  }
+  /* The photos stacked; the one on show crossfades in. */
+  .shot {
+    opacity: 0;
+    transition: opacity 120ms linear;
+  }
+  .shot.on {
+    opacity: 1;
+  }
+  .shot[data-tone='red'] { filter: url(#duo-red); }
+  .shot[data-tone='blue'] { filter: url(#duo-blue); }
+  .shot[data-tone='yellow'] { filter: url(#duo-yellow); }
+  /* The thermal lens: the photo heat-mapped, shown in a circle at the
+     pointer that opens as it arrives. */
+  /* The pixel lens: the photo, in its duotone, in big pixels, shown in a
+     circle at the pointer that opens as it arrives. */
+  .lens {
+    -webkit-mask: radial-gradient(circle var(--r) at var(--x, 50%) var(--y, 50%), #000 60%, transparent 100%);
+    mask: radial-gradient(circle var(--r) at var(--x, 50%) var(--y, 50%), #000 60%, transparent 100%);
+    transition: --r 200ms var(--ease);
+  }
+  .lens[data-tone='red'] { filter: url(#duo-red) url(#px-a); }
+  .lens[data-tone='blue'] { filter: url(#duo-blue) url(#px-a); }
+  .lens[data-tone='yellow'] { filter: url(#duo-yellow) url(#px-a); }
+  .frame.hot {
+    --r: 64px;
+  }
+  /* The flip, as in the reference: the photos flick past, each at its own
+     tilt, folded onto each other, with a slice of the picture knocked
+     sideways. */
+  .flipping .frame {
+    rotate: var(--flip-tilt) !important;
+    transition: none;
+  }
+  .flipping .shot {
+    transition: none;
+  }
+  .flipping .lens {
+    -webkit-mask: none;
+    mask: none;
+    clip-path: inset(var(--s1) 0 var(--s2) 0);
+    translate: var(--sx) 0;
+  }
+  .flipping .lens[data-tone='red'] { filter: url(#duo-red); }
+  .flipping .lens[data-tone='blue'] { filter: url(#duo-blue); }
+  .flipping .lens[data-tone='yellow'] { filter: url(#duo-yellow); }
+  .defs {
+    position: absolute;
+    width: 0;
+    height: 0;
+  }
+  .portrait:hover .frame {
+    rotate: 0deg;
+  }
+  .marks i {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    border: 0 solid var(--ink);
+    transition: translate 520ms cubic-bezier(0.34, 1.45, 0.5, 1);
+  }
+  .marks i:nth-child(1) { top: 0; left: 0; border-width: 1px 0 0 1px; }
+  .marks i:nth-child(2) { top: 0; right: 0; border-width: 1px 1px 0 0; }
+  .marks i:nth-child(3) { bottom: 0; left: 0; border-width: 0 0 1px 1px; }
+  .marks i:nth-child(4) { right: 0; bottom: 0; border-width: 0 1px 1px 0; }
+  .portrait:hover .marks i:nth-child(1) { translate: 10px 10px; }
+  .portrait:hover .marks i:nth-child(2) { translate: -10px 10px; }
+  .portrait:hover .marks i:nth-child(3) { translate: 10px -10px; }
+  .portrait:hover .marks i:nth-child(4) { translate: -10px -10px; }
+
+  .bio {
+    max-width: 40ch;
+    margin: 0;
+    font-size: var(--text-lead);
+    line-height: var(--leading-lead);
+  }
+  /* The numbers, three across over one rule: the figure, then what
+     it counts. */
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-16);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .stats li {
+    display: grid;
+    gap: var(--space-4);
+    padding-top: var(--space-16);
+    border-top: 4px solid var(--art-red);
+  }
+  .stats li:nth-child(2) { border-top-color: var(--yellow); }
+  .stats li:nth-child(3) { border-top-color: var(--art-blue); }
+  .stats b {
+    font-size: var(--text-h3, 1.5rem);
+    font-weight: var(--weight-medium);
+    letter-spacing: -0.02em;
+  }
+  .stats span {
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: var(--text-mono);
+    letter-spacing: var(--tracking-mono);
+    text-transform: uppercase;
+  }
+
+  /* The sections: a label in the left column, a rule across the top,
+     a hairline between the columns. */
+  .row {
+    display: grid;
+    grid-template-columns: var(--label-col) var(--body-col);
+    border-top: 1px solid var(--line);
+  }
+  .top + .row {
+    margin-top: var(--space-64);
+  }
+  .label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-12);
+    align-self: start;
+    margin: 0;
+    padding: var(--space-32) var(--space-24) var(--space-32) 0;
+    color: var(--muted);
+    font-size: var(--text-mono);
+    font-weight: 400;
+    letter-spacing: var(--tracking-mono);
+    text-transform: uppercase;
+  }
+  .rule {
+    width: 32px;
+    height: 1px;
+    flex: none;
+    background: currentColor;
+  }
+  .body {
+    margin: 0;
+    padding: var(--space-32) 0 var(--space-48) var(--space-32);
+    border-left: 1px solid var(--line);
+    list-style: none;
+  }
+  .statement {
+    max-width: 44ch;
+    margin: 0;
+    font-size: clamp(1.25rem, 1rem + 0.8vw, 1.75rem);
+    line-height: 1.35;
+    letter-spacing: -0.01em;
+  }
+  .statement a,
+  .where a {
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-color: var(--yellow);
+    text-decoration-thickness: 3px;
+    text-underline-offset: 4px;
+    transition: text-decoration-color 240ms var(--ease);
+  }
+  .statement a:hover,
+  .where a:hover {
+    text-decoration-color: var(--ink);
+  }
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-8) var(--space-24);
+    margin: var(--space-32) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .links a {
+    position: relative;
+    color: inherit;
+    text-decoration: none;
+  }
+  .links a::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    bottom: -3px;
+    left: 0;
+    height: 2px;
+    background: var(--yellow);
+    transform: scaleX(0);
+    transform-origin: 0 50%;
+    transition: transform 420ms var(--ease);
+  }
+  .links a:hover::after,
+  .links a:focus-visible::after {
+    transform: none;
+  }
+
+  /* Start with: two projects, a row each; the rule under lights yellow. */
+  .picks {
+    display: grid;
+    padding-top: var(--space-16);
+  }
+  .pick {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 6fr) minmax(0, 3fr);
+    align-items: baseline;
+    gap: var(--space-24);
+    padding: var(--space-20, 20px) 0;
+    border-bottom: 1px solid var(--line);
+    color: inherit;
+    text-decoration: none;
+    cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'%3E%3Ccircle cx='22' cy='22' r='20' fill='%231b1a18' stroke='%23f2f1ed' stroke-width='1.5'/%3E%3Cpath d='M14 22h15m-6-6 6 6-6 6' fill='none' stroke='%23f2f1ed' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") 22 22, pointer;
+  }
+  .pick::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    bottom: -2px;
+    left: 0;
+    height: 3px;
+    background: var(--yellow);
+    transform: scaleX(0);
+    transform-origin: 0 50%;
+    transition: transform 520ms var(--ease);
+  }
+  .pick:is(:hover, :focus-visible)::after {
+    transform: none;
+  }
+  .pick .t {
+    font-size: clamp(1.5rem, 1rem + 1vw, 2rem);
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+  }
+  .why {
+    color: var(--muted);
+  }
+  .cat {
+    font-size: var(--text-small);
+    text-align: right;
+  }
+
+  /* How I think about product: each opens on a push-down. */
+  .steps {
+    padding-top: var(--space-16);
+  }
+  .steps li {
+    border-bottom: 1px solid var(--line);
+  }
+  summary {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr) 24px;
+    align-items: baseline;
+    padding: var(--space-20, 20px) 0;
+    cursor: pointer;
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  summary:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: 2px;
+  }
+  .no {
+    color: var(--muted);
+    font-size: var(--text-mono);
+  }
+  .st {
+    font-size: var(--text-lead);
+    transition: translate 420ms var(--ease);
+  }
+  summary:hover .st {
+    translate: 6px 0;
+  }
+  /* A plus that turns into a minus. */
+  .plus {
+    position: relative;
+    align-self: center;
+    width: 14px;
+    height: 14px;
+  }
+  .plus::before,
+  .plus::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 100%;
+    height: 1.5px;
+    background: currentColor;
+    transition: rotate 420ms cubic-bezier(0.34, 1.45, 0.5, 1);
+  }
+  .plus::after {
+    rotate: 90deg;
+  }
+  details[open] .plus::after {
+    rotate: 0deg;
+  }
+  details::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition:
+      block-size 520ms var(--ease),
+      content-visibility 520ms allow-discrete;
+  }
+  details[open]::details-content {
+    block-size: auto;
+  }
+  .steps {
+    interpolate-size: allow-keywords;
+  }
+  .open p {
+    max-width: 56ch;
+    margin: 0;
+    padding: 0 0 var(--space-24) 48px;
+    color: var(--muted);
+  }
+
+  /* Experience: where, role, a rule out to the years; the line under. */
+  .jobs li + li {
+    margin-top: var(--space-32);
+  }
+  .job {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-12);
+    margin: 0;
+  }
+  .where {
+    font-size: var(--text-lead);
+    font-weight: var(--weight-medium);
+  }
+  .role {
+    color: var(--muted);
+    font-size: var(--text-mono);
+    letter-spacing: var(--tracking-mono);
+    text-transform: uppercase;
+  }
+  .job .line {
+    flex: 1;
+    min-width: 24px;
+    height: 1px;
+    align-self: center;
+    background: var(--line);
+  }
+  .when {
+    font-size: var(--text-mono);
+    letter-spacing: var(--tracking-mono);
+    white-space: nowrap;
+  }
+  .what {
+    max-width: 60ch;
+    margin: var(--space-8) 0 0;
+    color: var(--muted);
+  }
+
+  /* The close: "Get in touch", huge, its letters warming to the cursor. */
+  .close {
+    margin-top: var(--space-64);
+    padding: var(--space-96) 0 var(--space-32);
+    border-top: 1px solid var(--line);
+  }
+  .big {
+    display: block;
+    width: fit-content;
+    color: var(--ink);
+    font-size: clamp(3.5rem, 1rem + 10vw, 12rem);
+    font-weight: var(--weight-medium);
+    line-height: 0.9;
+    letter-spacing: -0.05em;
+    text-decoration: none;
+  }
+  /* Pixels through the letters: two copies of the words over them, in
+     big pale pixels and small pixels of the photo's colour, shown in a
+     circle at the pointer while the words themselves give way there. */
+  [data-pxt] {
+    --r: 0px;
+  }
+  .big {
+    position: relative;
+  }
+  [data-pxt].hot {
+    --r: 200px;
+  }
+  [data-pxt] :is(.txt, .ghost) {
+    transition: --r 200ms var(--ease);
+  }
+  /* Until the pointer first comes (.armed), the words are plain and the
+     pixel copies hidden. A mask, even one that shows nothing, doesn't keep
+     text out of the largest paint; the filtered copy behind it counted as
+     the name and painted up to half a second late. */
+  [data-pxt].armed .txt {
+    -webkit-mask: radial-gradient(circle var(--r) at var(--x, 50%) var(--y, 50%), transparent 45%, #000 85%);
+    mask: radial-gradient(circle var(--r) at var(--x, 50%) var(--y, 50%), transparent 45%, #000 85%);
+  }
+  [data-pxt]:not(.armed) .ghost {
+    visibility: hidden;
+  }
+  .ghost {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    user-select: none;
+    -webkit-mask: radial-gradient(circle var(--r) at var(--x, 50%) var(--y, 50%), #000 55%, transparent 100%);
+    mask: radial-gradient(circle var(--r) at var(--x, 50%) var(--y, 50%), #000 55%, transparent 100%);
+  }
+  .ghost.a {
+    color: color-mix(in srgb, var(--tone) 35%, var(--bg));
+    filter: url(#px-a);
+  }
+  .ghost.b {
+    color: var(--tone);
+    filter: url(#px-b);
+  }
+  .big .ghost {
+    padding: inherit;
+  }
+  .big:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: 8px;
+  }
+  .close .links {
+    margin-top: var(--space-48);
+  }
+  .fine {
+    display: flex;
+    justify-content: space-between;
+    margin: var(--space-96) 0 0;
+    color: var(--muted);
+    font-size: var(--text-mono);
+    letter-spacing: var(--tracking-mono);
+  }
+
+  /* The Bauhaus colours, as blocks and shapes only. */
+  .shape {
+    width: 9px;
+    height: 9px;
+    flex: none;
+    margin-left: -4px;
+    background: var(--c);
+  }
+  .shape.red { --c: var(--art-red); }
+  .shape.blue { --c: var(--art-blue); }
+  .shape.yellow { --c: var(--yellow); }
+  .shape.circle { border-radius: 50%; }
+  .shape.triangle {
+    width: 10px;
+    clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  }
+  .row:hover .shape {
+    rotate: 90deg;
+    scale: 1.3;
+  }
+  .shape {
+    transition: rotate 520ms cubic-bezier(0.34, 1.45, 0.5, 1), scale 520ms cubic-bezier(0.34, 1.45, 0.5, 1);
+  }
+
+  /* A block of colour behind the photo, tipped the other way; each time
+     the photo is pointed at, it moves to the next colour and slides home. */
+  .block {
+    position: absolute;
+    inset: 14%;
+    background: var(--art-blue);
+    rotate: 5deg;
+    translate: 14px 14px;
+    transition:
+      rotate 620ms cubic-bezier(0.34, 1.45, 0.5, 1),
+      translate 620ms cubic-bezier(0.34, 1.45, 0.5, 1),
+      background-color 420ms var(--ease);
+  }
+  .portrait[data-tone='red'] .block { background: var(--art-red); }
+  .portrait[data-tone='yellow'] .block { background: var(--yellow); }
+  .portrait[data-tone='blue'] .block { background: var(--art-blue); }
+  .portrait.turn .block {
+    animation: nudge 620ms cubic-bezier(0.34, 1.45, 0.5, 1);
+  }
+  @keyframes nudge {
+    40% { translate: 24px 24px; }
+  }
+
+  /* Education: the suit in pixels, beside it. */
+  .edu {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 220px;
+    align-items: start;
+    gap: var(--space-32);
+  }
+  .px {
+    position: relative;
+    margin: 0;
+    aspect-ratio: 600 / 667;
+    outline: 1px solid var(--ink);
+    outline-offset: 6px;
+  }
+  .px img,
+  .px canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  /* Pointed at, the pixels give way to the photo, in the same duotone,
+     in a circle at the pointer. */
+  .px img {
+    z-index: 1;
+    filter: url(#duo-blue);
+    -webkit-mask: radial-gradient(circle var(--r) at var(--x, 50%) var(--y, 50%), #000 55%, transparent 100%);
+    mask: radial-gradient(circle var(--r) at var(--x, 50%) var(--y, 50%), #000 55%, transparent 100%);
+    transition: --r 200ms var(--ease);
+  }
+  .px.hot {
+    --r: 70px;
+  }
+  .px canvas {
+    image-rendering: pixelated;
+  }
+  .portrait:hover .block {
+    rotate: 0deg;
+    translate: 18px 18px;
+  }
+
+  /* An open step marks its number with a square of colour. */
+  .no {
+    position: relative;
+  }
+  .no::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: -18px;
+    width: 8px;
+    height: 8px;
+    background: var(--c, var(--art-red));
+    translate: 0 -50%;
+    scale: 0;
+    transition: scale 420ms cubic-bezier(0.34, 1.45, 0.5, 1);
+  }
+  .steps li:nth-child(3n + 2) .no::before { --c: var(--yellow); }
+  .steps li:nth-child(3n + 3) .no::before { --c: var(--art-blue); }
+  details[open] .no::before { scale: 1; }
+
+  /* Experience: pointed at, the rule out to the years takes a colour. */
+  .jobs li .line {
+    transition: background-color 320ms var(--ease), height 320ms var(--ease);
+  }
+  .jobs li:hover .line { height: 3px; background: var(--art-red); }
+  .jobs li:nth-child(3n + 2):hover .line { background: var(--yellow); }
+  .jobs li:nth-child(3n + 3):hover .line { background: var(--art-blue); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .frame,
+    .frame img,
+    .marks i,
+    .block,
+    .shape,
+    .no::before,
+    .links a::after,
+    .pick::after,
+    .st,
+    .plus::before,
+    .plus::after,
+    [data-pxt] :is(.txt, .ghost),
+    .lens,
+    .px img {
+      transition: none;
+    }
+    details::details-content {
+      transition: none;
+    }
+  }
+
+  @media (max-width: 899.98px) {
+    .edu {
+      grid-template-columns: 1fr;
+    }
+    .px {
+      width: 60%;
+    }
+    .top {
+      grid-template-columns: 1fr;
+      padding-top: var(--space-32);
+    }
+    .portrait {
+      width: 60%;
+      margin: 0;
+    }
+    .row {
+      grid-template-columns: 1fr;
+    }
+    .label {
+      padding-bottom: 0;
+    }
+    .body {
+      padding: var(--space-16) 0 var(--space-32);
+      border-left: 0;
+    }
+    .pick {
+      grid-template-columns: 1fr;
+      gap: var(--space-4);
+    }
+    .cat {
+      text-align: left;
+    }
+    .job {
+      flex-wrap: wrap;
+      gap: var(--space-4) var(--space-12);
+    }
+    .job .line {
+      display: none;
+    }
+    .when {
+      width: 100%;
+    }
+    .fine {
+      flex-direction: column;
+      gap: var(--space-8);
+    }
+  }
+</style>

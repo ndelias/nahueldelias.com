@@ -13,6 +13,13 @@ import Split from './home/Split.astro';
 import Meadow from '../components/home/Meadow.astro';
 import SplitLead from '../components/home/SplitLead.astro';
 import WorkFirst from './home/WorkFirst.astro';
+import About from './home/v2/About.astro';
+import SideNav from './home/v2/SideNav.astro';
+import Grid from './home/v2/Grid.astro';
+import Index from './home/v2/Index.astro';
+import Orbit from './home/v2/Orbit.astro';
+import Stack from './home/v2/Stack.astro';
+import ViewToggle from '../components/ViewToggle.astro';
 import { EDITABLES } from './editables';
 import { settingsFor } from '../lib/layout-settings';
 import { HOME_VARIANTS } from './variants';
@@ -22,9 +29,12 @@ export const getStaticPaths = (() => [
   ...HOME_VARIANTS.map((v) => ({ params: { path: `home/${v.id}` }, props: { view: v.id } })),
 ]) satisfies GetStaticPaths;
 
-const { view } = Astro.props as { view: string };
+const { view: id } = Astro.props as { view: string };
+// The side-nav versions (…-side) are the same pages with SideNav.astro.
+const side = id.endsWith('-side');
+const view = side ? id.slice(0, -5) : id;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Astro components with different props
-const LAYOUTS: Record<string, any> = { 'work-first': WorkFirst, 'lead-project': LeadProject, split: Split, combined: WorkFirst, 'split-lead': SplitLead };
+const LAYOUTS: Record<string, any> = { 'work-first': WorkFirst, 'lead-project': LeadProject, split: Split, combined: WorkFirst, 'split-lead': SplitLead, 'v2-grid': Grid, 'v2-index': Index, 'v2-stack': Stack, 'v2-orbit': Orbit, 'v2s-index': Index, 'v2s-grid': Grid, 'v2s-stack': Stack, 'v2e-side': Index, 'v2e-push': Index, 'v2e-big': Index, 'v2e-split': Index, 'v2f-framed': Grid, 'v2f-hairline': Grid, 'v2f-strip': Grid, 'v2f-split': Grid, 'v2f-art': Grid, 'v2f-map': Grid, 'v2f-circuit': Grid, 'v2f-field': Grid, 'v2f-cards': Grid, about: About, 'about-metal': About };
 const Layout = LAYOUTS[view];
 // Round 4: the homepage with a line treatment (src/lab/lines.ts).
 // Round 5: the five steps, three ways, with the thread.
@@ -55,16 +65,20 @@ const setup = view !== 'compare' && {
   </Base>
 ) : (
   <Base title={`${variant?.name} · Design lab`} description={variant?.idea ?? ''} noindex preload={['sans-500', 'mono-400']}>
-    <Frame>
+    <div class:list={{ sided: side }}>
+    {side && <SideNav current={view.startsWith('about') ? 'about' : 'work'} />}
+    <Frame footer={view !== 'v2-orbit' && !view.startsWith('about')} contact={view === 'v2-orbit'}>
+      {view === 'v2-orbit' && <ViewToggle slot="top-center" />}
       {LINES[view] ? (
         <>
           <SplitLead id={view} lines={LINES[view].lines} steps={LINES[view].steps} />
           <Meadow />
         </>
       ) : (
-        <Layout combined={view === 'combined'} />
+        <Layout finish={view === 'about-metal' ? 'metal' : 'colour'} combined={view === 'combined'} statement={/^v2[sef]-/.test(view)} variant={/^v2[ef]-/.test(view) ? view.slice(4) : undefined} />
       )}
     </Frame>
+    </div>
     <script is:inline type="application/json" id="lab-edit" set:html={JSON.stringify(setup).replace(/</g, '\\u003c')} />
   </Base>
 )}

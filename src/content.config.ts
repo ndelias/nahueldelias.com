@@ -163,9 +163,8 @@ const entrySchema = ({ image }: SchemaContext) => {
       // what's staged. Required wording lives with the content, not the template.
       disclaimer: z.string().min(1).optional(),
       // A page of its own beyond the parts (vers1ons' money page): featured
-      // on the hub above them as a card (label, title, line), and on /work
-      // with the parts, unnumbered (cover, its recording, and caption: the
-      // line the constellation and Index show for it).
+      // on the hub above them as a card (label, title, line). The caption
+      // is its one-line description.
       feature: z
         .object({
           label: z.string().min(1),
@@ -173,8 +172,6 @@ const entrySchema = ({ image }: SchemaContext) => {
           line: z.string().min(1),
           href: z.string().startsWith('/'),
           caption: z.string().min(1),
-          cover: image(),
-          video: z.string().startsWith('/media/').optional(),
         })
         .optional(),
       // Slug of the hub entry. Set on parts (vers1ons/licensing…), which live
@@ -182,15 +179,17 @@ const entrySchema = ({ image }: SchemaContext) => {
       parent: z.string().min(1).optional(),
       // What the entry demonstrates. Shown on the hub's parts matrix.
       disciplines: z.object({ led: disciplines, contributed: disciplines }).optional(),
-      cover: imageRef,
-      // The homepage strip's still, 16:10, at least 1040×650 (2x the focused
-      // frame). Optionally a dark-theme variant. Falls back to the cover.
+      // The entry's thumbnail: a part's in its hub's matrix and nav (parts
+      // need one), and a project's homepage card when it has no still.
+      cover: imageRef.optional(),
+      // A part page's poster still, 16:10. Optionally a dark-theme variant.
+      // Falls back to the cover.
       poster: z.object({ src: image(), dark: image().optional() }).optional(),
       // A frame of the product, 16:10, for the homepage's cards: the work,
       // not its wordmark. Falls back to the cover.
       still: image().optional(),
-      // Muted screen recording that replaces the poster once the entry is
-      // focused on the homepage strip. A path under public/ or a URL.
+      // Muted screen recording the homepage card plays while pointed at.
+      // A path under public/ or a URL.
       video: z.string().min(1).optional(),
       order: z.number().int(),
       // Test and scaffolding entries. Rendered, but noindexed and labeled.
@@ -200,6 +199,12 @@ const entrySchema = ({ image }: SchemaContext) => {
       unlisted: z.boolean().default(false),
     })
     .superRefine((entry, ctx) => {
+      if (entry.parent && !entry.cover) {
+        ctx.addIssue({ code: 'custom', path: ['cover'], message: 'A part needs a cover: its thumbnail on the hub.' });
+      }
+      if (!entry.still && !entry.cover) {
+        ctx.addIssue({ code: 'custom', path: ['still'], message: 'Needs a still (or a cover) for its homepage card.' });
+      }
       for (const key of ['start', 'end'] as const) {
         const value = entry.dates[key];
         if (value && PLACEHOLDER.test(value) && !entry.fixture) {

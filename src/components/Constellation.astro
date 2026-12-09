@@ -13,13 +13,14 @@
 // LCP element) paints before the script runs. Positions are design px,
 // scaled by --u to fit the screen; the island uses the same numbers.
 import { getImage } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
 import { SECTION_LABELS, cardImpactText, entryHref, entryNumber, entryYears, homepageEntries, partsOf, type Entry } from '../lib/entries';
 import { POSTER, posterOf } from '../lib/posters';
 
 // A part's still at its largest (forward, 0.8 of a 340px card): 1x and 2x.
 const THUMB = 272;
-const thumb = async (part: Entry) => still(part.data.poster?.src ?? part.data.cover.src);
-const still = async (src: Entry['data']['cover']['src']) => {
+const thumb = async (part: Entry) => still(part.data.poster?.src ?? part.data.cover!.src);
+const still = async (src: ImageMetadata) => {
   // Read from a clone: reading the import itself ships the original too.
   if (((src as typeof src & { clone?: typeof src }).clone ?? src).format === 'svg') return { src: src.src };
   const img = await getImage({ src, widths: [THUMB, THUMB * 2], format: 'webp' });
@@ -48,20 +49,7 @@ const projects = await Promise.all(
           thumb: await thumb(part),
         })),
       )),
-      ...(entry.data.feature
-        ? [
-            {
-              number: `${entryNumber(entry)}.$`,
-              kicker: entry.data.feature.label,
-              title: entry.data.feature.title,
-              line: entry.data.feature.caption,
-              impact: undefined,
-              href: entry.data.feature.href,
-              video: entry.data.feature.video,
-              thumb: await still(entry.data.feature.cover),
-            },
-          ]
-        : []),
+      
     ],
   })),
 );

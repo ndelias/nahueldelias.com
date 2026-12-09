@@ -1,0 +1,523 @@
+---
+// Round 6, B · Index. Tech minimal: the mark, the name and line, then the
+// work as numbered rows on hairlines under one thick rule, the phone menu's
+// language at full size. Each row is number, title, line, years and an
+// arrow. Pointed at, a row gets the yellow bar down its edge and its frame
+// floats beside the cursor, playing its reel. On a phone (no cursor) each
+// row carries its frame inline instead.
+import EntryImage from '../../../components/EntryImage.astro';
+import Icon from '../../../components/Icon.astro';
+import Logo from '../../../components/Logo.astro';
+import Statement from './Statement.astro';
+import { entryYears } from '../../../lib/entries';
+import { LINE, NAME, ROLE, projects } from './data';
+
+interface Props {
+  /** The opening from Statement.astro in place of this layout's own. */
+  statement?: boolean;
+  /**
+   * Versions of E (2026-12-08). float: the frame follows the cursor.
+   * side: the same, the mark beside the statement. push: the row opens
+   * down to show its frame. big: big names, the whole row fills yellow.
+   * split: the opening stays put on the left, the work scrolls on the right.
+   */
+  variant?: 'float' | 'side' | 'push' | 'big' | 'split';
+}
+const { statement = false, variant = 'float' } = Astro.props;
+const P = projects();
+---
+<main class:list={['x', `v-${variant}`]} data-variant={variant}>
+  {statement ? <Statement side={variant === 'side'} narrow={variant === 'split'} /> : (
+  <section class="hero">
+    <Logo />
+    <div class="who">
+      <h1>{NAME}</h1>
+      <p class="role mono">{ROLE}</p>
+    </div>
+    <p class="line">{LINE}</p>
+  </section>
+  )}
+
+  <section class="work" aria-label="Work">
+    <p class="head mono"><span>No.</span><span>Project</span><span></span><span>Year</span></p>
+    <ul>
+      {P.map((p, i) => (
+        <li>
+          <a class="row" href={p.href} data-preview={i} data-clip={p.reel}>
+            <span class="n mono">{p.n}</span>
+            <span class="t">{p.title}</span>
+            <span class="tag">{p.tagline}</span>
+            <span class="y mono">{entryYears(p.entry)}</span>
+            <span class="go"><Icon name="arrow-right" /></span>
+            <span class="drop"><span class="clip"><span class="shot inline"><EntryImage src={p.still} alt="" widths={[640, 1280]} sizes="(max-width: 899px) 100vw, 640px" loading="lazy" output="avif" /></span></span></span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  {/* The floating frames, one per row, shown by the script below. */}
+  <div class="float" aria-hidden="true">
+    {P.map((p, i) => (
+      <span class="shot" data-for={i}><EntryImage src={p.still} alt="" widths={[640, 1280]} sizes="420px" loading="lazy" output="avif" /></span>
+    ))}
+  </div>
+</main>
+
+<script>
+  // The frame follows the pointer on a light lerp, and the row's reel plays
+  // in it. Mouse only, and not with reduced motion.
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const main = document.querySelector<HTMLElement>('.x');
+  const variant = main?.dataset.variant;
+  const float = document.querySelector<HTMLElement>('.x .float');
+  // Split holds the frame still in the left column, over the opening.
+  const still = variant === 'split';
+  if (variant === 'push') {
+    // The row's own frame plays its reel while the row is open.
+    const video = document.createElement('video');
+    video.muted = true;
+    video.playsInline = true;
+    video.loop = true;
+    for (const row of document.querySelectorAll<HTMLElement>('.x .row')) {
+      row.addEventListener('pointerenter', (e) => {
+        if (e.pointerType !== 'mouse' || reduce || !row.dataset.clip) return;
+        video.src = row.dataset.clip;
+        row.querySelector('.inline')?.append(video);
+        video.play().catch(() => {});
+      });
+      row.addEventListener('pointerleave', () => {
+        video.pause();
+        video.removeAttribute('src');
+        video.load();
+        video.remove();
+      });
+    }
+  } else if (float && !reduce) {
+    let x = 0, y = 0, fx = 0, fy = 0, raf = 0, on: HTMLElement | null = null;
+    const video = document.createElement('video');
+    video.muted = true;
+    video.playsInline = true;
+    video.loop = true;
+    const step = () => {
+      fx += (x - fx) * 0.18;
+      fy += (y - fy) * 0.18;
+      float.style.transform = `translate(${fx}px, ${fy}px)`;
+      raf = Math.abs(x - fx) + Math.abs(y - fy) > 0.5 ? requestAnimationFrame(step) : 0;
+    };
+    addEventListener('pointermove', (e) => {
+      if (still) return;
+      x = e.clientX + 32;
+      y = e.clientY - 120;
+      if (!raf) raf = requestAnimationFrame(step);
+    });
+    for (const row of document.querySelectorAll<HTMLElement>('.x .row')) {
+      row.addEventListener('pointerenter', (e) => {
+        if (e.pointerType !== 'mouse') return;
+        if (!on && !still) { fx = x; fy = y; }
+        on?.classList.remove('on');
+        on = float.querySelector<HTMLElement>(`[data-for="${row.dataset.preview}"]`);
+        on?.classList.add('on');
+        float.classList.add('show');
+        if (row.dataset.clip && on) {
+          video.src = row.dataset.clip;
+          on.append(video);
+          video.play().catch(() => {});
+        }
+      });
+      row.addEventListener('pointerleave', () => {
+        float.classList.remove('show');
+        on?.classList.remove('on');
+        on = null;
+        video.pause();
+        video.removeAttribute('src');
+        video.load();
+        video.remove();
+      });
+    }
+  }
+</script>
+
+<style>
+  /* With the statement opening, its own padding sets the top; the side
+     inset is already this layout's. */
+  .x:has(:global(.st)) {
+    padding-top: 0;
+  }
+  .x :global(.st) {
+    padding-inline: 0;
+  }
+  .x {
+    padding: 120px var(--frame-inset) var(--space-96);
+  }
+  .hero {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: end;
+    gap: var(--space-24) var(--space-48);
+    margin-bottom: var(--space-96);
+  }
+  .hero :global(.nd) {
+    width: auto;
+    height: clamp(96px, 12vw, 176px);
+  }
+  .who {
+    display: grid;
+    gap: var(--space-8);
+  }
+  h1 {
+    margin: 0;
+    font-size: var(--text-display);
+    font-weight: var(--weight-medium);
+    line-height: var(--leading-display);
+    letter-spacing: var(--tracking-display);
+  }
+  .role {
+    margin: 0;
+    font-size: var(--text-mono-lg);
+    letter-spacing: var(--tracking-mono);
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .line {
+    grid-column: 2;
+    margin: 0;
+    max-width: 52ch;
+    font-size: var(--text-lead);
+    line-height: var(--leading-lead);
+    color: var(--muted);
+  }
+
+  .head,
+  .row {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 4fr) minmax(0, 6fr) 120px 32px;
+    align-items: baseline;
+    gap: var(--space-24);
+  }
+  .head {
+    margin: 0;
+    padding: 0 var(--space-16) var(--space-12);
+    border-bottom: 3px solid var(--ink);
+    font-size: var(--text-mono);
+    letter-spacing: var(--tracking-mono);
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .row {
+    position: relative;
+    padding: var(--space-24) var(--space-16);
+    border-bottom: 1px solid var(--line);
+    color: inherit;
+    text-decoration: none;
+  }
+  .row::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 6px;
+    background: var(--yellow);
+    transform: scaleY(0);
+    transform-origin: 50% 0;
+    transition: transform 360ms var(--ease);
+  }
+  .row:is(:hover, :focus-visible)::before {
+    transform: none;
+  }
+  .row:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: -2px;
+  }
+  .n,
+  .y {
+    font-size: var(--text-mono-lg);
+    letter-spacing: var(--tracking-mono);
+    color: var(--muted);
+  }
+  .t {
+    font-size: clamp(28px, 1.5rem + 1.4vw, 44px);
+    font-weight: var(--weight-medium);
+    line-height: 1.05;
+    letter-spacing: -0.025em;
+    transition: transform 420ms var(--ease);
+  }
+  .row:is(:hover, :focus-visible) .t {
+    transform: translateX(8px);
+  }
+  .tag {
+    color: var(--muted);
+  }
+  .go {
+    display: flex;
+    align-self: center;
+    color: var(--muted);
+  }
+  .go :global(svg) {
+    width: 20px;
+    height: 20px;
+  }
+  .row:is(:hover, :focus-visible) .go {
+    color: var(--ink);
+  }
+  .shot {
+    position: relative;
+    display: block;
+    aspect-ratio: 16 / 10;
+    overflow: hidden;
+    border-radius: 6px;
+    background: var(--surface);
+  }
+  .shot :global(img),
+  .shot :global(video) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .drop {
+    display: none;
+  }
+
+  .float {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 50;
+    width: 420px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 220ms var(--ease);
+  }
+  .float.show {
+    opacity: 1;
+  }
+  .float .shot {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    opacity: 0;
+    box-shadow: 0 24px 48px -16px rgb(0 0 0 / 0.35);
+    transform: scale(0.96);
+    transition:
+      opacity 220ms var(--ease),
+      transform 420ms var(--ease);
+  }
+  .float .shot.on {
+    opacity: 1;
+    transform: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .row::before,
+    .t {
+      transition: none;
+    }
+    .float {
+      display: none;
+    }
+  }
+  @media (hover: none), (max-width: 899.98px) {
+    .float {
+      display: none;
+    }
+  }
+
+  @media (max-width: 899.98px) {
+    .x {
+      padding-top: var(--space-32);
+    }
+    .hero {
+      grid-template-columns: 1fr;
+      margin-bottom: var(--space-48);
+    }
+    .hero :global(.nd) {
+      height: 88px;
+    }
+    .line {
+      grid-column: 1;
+    }
+    .head {
+      display: none;
+    }
+    ul {
+      border-top: 3px solid var(--ink);
+    }
+    .row {
+      grid-template-columns: 32px 1fr auto;
+      gap: var(--space-8) var(--space-12);
+      padding: var(--space-24) 0 var(--space-24) var(--space-16);
+    }
+    .tag {
+      grid-column: 2 / -1;
+    }
+    .y {
+      grid-column: 2;
+      grid-row: 3;
+    }
+    .go {
+      grid-column: 3;
+      grid-row: 1;
+    }
+    .drop {
+      display: block;
+      grid-column: 2 / -1;
+      margin-top: var(--space-12);
+    }
+  }
+
+  /* ---- Versions of E ---------------------------------------------- */
+
+  /* Big and Split: the line goes under the name, so the row is number,
+     name (and line), year, arrow. */
+  .v-big .head,
+  .v-split .head {
+    display: none;
+  }
+  .v-big ul,
+  .v-split ul {
+    border-top: 3px solid var(--ink);
+  }
+  @media (min-width: 900px) {
+    .v-big .row,
+    .v-split .row {
+      grid-template-columns: 64px minmax(0, 1fr) 120px 32px;
+      row-gap: var(--space-8);
+    }
+    .v-big .tag,
+    .v-split .tag {
+      grid-column: 2;
+      grid-row: 2;
+    }
+    .v-big .y,
+    .v-split .y {
+      grid-column: 3;
+      grid-row: 1;
+      text-align: right;
+    }
+    .v-big .go,
+    .v-split .go {
+      grid-column: 4;
+      grid-row: 1;
+    }
+  }
+
+  /* E3 · Big: the names at display size; the whole row fills yellow from
+     the left, a block of colour behind ink. */
+  .v-big .row {
+    isolation: isolate;
+    padding-block: var(--space-32);
+  }
+  .v-big .t {
+    font-size: clamp(40px, 1.5rem + 4.4vw, 112px);
+    line-height: 0.95;
+    letter-spacing: -0.04em;
+  }
+  .v-big .tag {
+    font-size: var(--text-lead);
+  }
+  .v-big .row::before {
+    z-index: -1;
+    width: 100%;
+    transform: scaleX(0);
+    transform-origin: 0 50%;
+    transition: transform 520ms var(--ease);
+  }
+  .v-big .row:is(:hover, :focus-visible)::before {
+    transform: none;
+  }
+  .v-big .row:is(:hover, :focus-visible) {
+    color: #1b1a18;
+  }
+  .v-big .row:is(:hover, :focus-visible) :is(.n, .y, .tag, .go) {
+    color: #1b1a18;
+  }
+  .v-big .row:is(:hover, :focus-visible) .t {
+    transform: none;
+  }
+
+  /* E2 · Push: the row opens down to show its frame, the rows below
+     pushed down with it. The arrow turns to point at it. */
+  @media (min-width: 900px) {
+    .v-push .drop {
+      display: grid;
+      grid-column: 2 / 4;
+      grid-template-rows: 0fr;
+      transition: grid-template-rows 560ms var(--ease) 60ms;
+    }
+    .v-push .clip {
+      min-height: 0;
+      overflow: hidden;
+    }
+    .v-push .inline {
+      max-width: 640px;
+      margin-top: var(--space-24);
+      opacity: 0;
+      transform: translateY(-12px);
+      transition:
+        opacity 360ms var(--ease) 60ms,
+        transform 560ms var(--ease) 60ms;
+    }
+    .v-push .row:is(:hover, :focus-visible) .drop {
+      grid-template-rows: 1fr;
+    }
+    .v-push .row:is(:hover, :focus-visible) .inline {
+      opacity: 1;
+      transform: none;
+    }
+    .v-push .go {
+      transition: transform 420ms var(--ease);
+    }
+    .v-push .row:is(:hover, :focus-visible) .go {
+      transform: rotate(90deg);
+    }
+    .v-push .float {
+      display: none;
+    }
+  }
+
+  /* E4 · Split: the opening holds still on the left while the work
+     scrolls past on the right. */
+  @media (min-width: 900px) {
+    .v-split {
+      display: grid;
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      gap: var(--space-64);
+      align-items: start;
+    }
+    .v-split > :global(.st) {
+      position: sticky;
+      top: 0;
+    }
+    .v-split .work {
+      padding-top: 148px;
+    }
+    /* The frame takes the opening's place: the statement fades as it
+       comes in, in the same column, no cursor-following. */
+    .v-split .float {
+      top: 50%;
+      left: var(--frame-inset);
+      width: calc((100vw - 2 * var(--frame-inset) - var(--space-64)) * 5 / 12);
+      aspect-ratio: 16 / 10;
+      transform: translateY(-50%);
+    }
+    .v-split > :global(.st) {
+      transition: opacity 320ms var(--ease);
+    }
+    .v-split:has(.float.show) > :global(.st) {
+      opacity: 0.08;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .v-push .drop,
+    .v-push .inline,
+    .v-push .go {
+      transition: none;
+    }
+  }
+</style>
