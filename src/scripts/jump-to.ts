@@ -9,7 +9,7 @@
 // so the list costs the page's HTML nothing. Sections get ids from their
 // labels; a link to one (#mobile-design) lands once they exist. On a phone
 // there's no list: the layout there is unchanged.
-import { box, onLayout, reduce } from './lines';
+import { box, onLayout, reduce } from './measure';
 
 // Whether the reader has scrolled by hand or typed since the page loaded,
 // as DeferredStyles.astro tracks it.

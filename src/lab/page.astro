@@ -5,21 +5,14 @@
 // so a production build never sees it and nothing of the lab ships
 // (tests/dist/lab.test.mjs).
 import type { GetStaticPaths } from 'astro';
+import AfterLoad from '../components/AfterLoad.astro';
 import Frame from '../components/Frame.astro';
+import About from '../components/home/About.astro';
+import Works from '../components/home/Works.astro';
 import Base from '../layouts/Base.astro';
+import aboutBehaviour from '../scripts/about.ts?worker&url';
+import worksBehaviour from '../scripts/works.ts?worker&url';
 import Compare from './Compare.astro';
-import LeadProject from './home/LeadProject.astro';
-import Split from './home/Split.astro';
-import Meadow from '../components/home/Meadow.astro';
-import SplitLead from '../components/home/SplitLead.astro';
-import WorkFirst from './home/WorkFirst.astro';
-import About from './home/v2/About.astro';
-import SideNav from './home/v2/SideNav.astro';
-import Grid from './home/v2/Grid.astro';
-import Index from './home/v2/Index.astro';
-import Orbit from './home/v2/Orbit.astro';
-import Stack from './home/v2/Stack.astro';
-import ViewToggle from '../components/ViewToggle.astro';
 import { EDITABLES } from './editables';
 import { settingsFor } from '../lib/layout-settings';
 import { HOME_VARIANTS } from './variants';
@@ -29,23 +22,14 @@ export const getStaticPaths = (() => [
   ...HOME_VARIANTS.map((v) => ({ params: { path: `home/${v.id}` }, props: { view: v.id } })),
 ]) satisfies GetStaticPaths;
 
-const { view: id } = Astro.props as { view: string };
-// The side-nav versions (…-side) are the same pages with SideNav.astro.
-const side = id.endsWith('-side');
-const view = side ? id.slice(0, -5) : id;
+const { view } = Astro.props as { view: string };
+// Each layout, and the behaviour its page loads after the first paint.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Astro components with different props
-const LAYOUTS: Record<string, any> = { 'work-first': WorkFirst, 'lead-project': LeadProject, split: Split, combined: WorkFirst, 'split-lead': SplitLead, 'v2-grid': Grid, 'v2-index': Index, 'v2-stack': Stack, 'v2-orbit': Orbit, 'v2s-index': Index, 'v2s-grid': Grid, 'v2s-stack': Stack, 'v2e-side': Index, 'v2e-push': Index, 'v2e-big': Index, 'v2e-split': Index, 'v2f-framed': Grid, 'v2f-hairline': Grid, 'v2f-strip': Grid, 'v2f-split': Grid, 'v2f-art': Grid, 'v2f-map': Grid, 'v2f-circuit': Grid, 'v2f-field': Grid, 'v2f-cards': Grid, about: About, 'about-metal': About };
-const Layout = LAYOUTS[view];
-// Round 4: the homepage with a line treatment (src/lab/lines.ts).
-// Round 5: the five steps, three ways, with the thread.
-const LINES: Record<string, { lines: string; steps?: 'list' | 'reveal' | 'columns' }> = {
-  'lines-thread': { lines: 'thread' },
-  'lines-tree': { lines: 'tree' },
-  'lines-connector': { lines: 'connector' },
-  'steps-branch': { lines: 'thread branch' },
-  'steps-reveal': { lines: 'thread tree', steps: 'reveal' },
-  'steps-columns': { lines: 'thread fan', steps: 'columns' },
+const LAYOUTS: Record<string, { Layout: any; behaviour: string; footer: boolean }> = {
+  works: { Layout: Works, behaviour: worksBehaviour, footer: true },
+  about: { Layout: About, behaviour: aboutBehaviour, footer: false },
 };
+const layout = LAYOUTS[view];
 const variant = HOME_VARIANTS.find((v) => v.id === view);
 
 // The editor's setup (src/lab/editor/): the layouts to switch between and,
@@ -64,52 +48,15 @@ const setup = view !== 'compare' && {
     <Compare />
   </Base>
 ) : (
-  <Base title={`${variant?.name} · Design lab`} description={variant?.idea ?? ''} noindex preload={['sans-500', 'mono-400']}>
-    <div class:list={{ sided: side }}>
-    {side && <SideNav current={view.startsWith('about') ? 'about' : 'work'} />}
-    <Frame footer={view !== 'v2-orbit' && !view.startsWith('about')} contact={view === 'v2-orbit'}>
-      {view === 'v2-orbit' && <ViewToggle slot="top-center" />}
-      {LINES[view] ? (
-        <>
-          <SplitLead id={view} lines={LINES[view].lines} steps={LINES[view].steps} />
-          <Meadow />
-        </>
-      ) : (
-        <Layout finish={view === 'about-metal' ? 'metal' : 'colour'} combined={view === 'combined'} statement={/^v2[sef]-/.test(view)} variant={/^v2[ef]-/.test(view) ? view.slice(4) : undefined} />
-      )}
+  <Base title={`${variant?.name} · Design lab`} description={variant?.idea ?? ''} noindex preload={['sans-400', 'sans-500']}>
+    <Frame footer={layout.footer}>
+      <layout.Layout />
     </Frame>
-    </div>
+    <AfterLoad src={layout.behaviour} />
     <script is:inline type="application/json" id="lab-edit" set:html={JSON.stringify(setup).replace(/</g, '\\u003c')} />
   </Base>
 )}
 
 <script>
-  import './home/lab.ts';
   import './editor/editor.ts';
 </script>
-
-<style is:global>
-  /* The cursor tip (src/scripts/cards.ts), for the layouts that don't carry it. */
-  .cursor-tip {
-    position: fixed;
-    top: 0;
-    left: 0;
-    z-index: 100;
-    padding: 6px 10px;
-    border-radius: 999px;
-    background: var(--ink);
-    color: var(--bg);
-    font-family: var(--font-mono);
-    font-size: var(--text-mono);
-    letter-spacing: var(--tracking-mono);
-    text-transform: uppercase;
-    white-space: nowrap;
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity 0.2s var(--ease);
-  }
-  .cursor-tip.on {
-    opacity: 1;
-  }
-
-</style>

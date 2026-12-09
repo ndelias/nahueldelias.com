@@ -1,20 +1,25 @@
-// The homepage's content, as data: how Nahuel thinks about product, his
-// experience, the work list and the ways to reach him. The live homepage
-// (src/pages/index.astro) and every layout in the lab (src/lab/home/) read
-// it from here, so a layout changes only how it's shown, never what it says.
+// The words on the homepage (Works) and About, as data: his line, how he
+// thinks about product, about him, his experience, the work list and the
+// ways to reach him. The pages change only how it's shown, never what it
+// says.
 import { SECTION_LABELS, entryHref, entryNumber, entryYears, homepageEntries } from './entries';
 
+// The line under his name, on the homepage and on About (his, 2026-11-25).
+export const LINE = "I work closely with users and clients. I start with the people I'm building for, and use today's tools to get them something better, faster.";
+
+// How he thinks about product: each step and its description, drafted from
+// what he said about his work (2026-11-25).
 export const STEPS = [
-  { title: 'Be curious', line: "Have conversations with the people you're building for. Consider every potential customer's perspective." },
-  { title: 'Understand the problem', line: 'Fall in love with the problem, not the solution.' },
-  { title: 'Map the journey', line: 'Map out the product journey for each user.' },
-  { title: 'Know what the build needs', line: 'Understand every requirement. Work end to end, and know when to pull others in.' },
-  { title: 'Mindless when it works', line: 'When it works, people move through the product without thinking about it.' },
+  { title: 'Be curious', line: "Have conversations with the people you're building for, and listen more than you pitch. Consider every potential customer's perspective, not only the loudest one." },
+  { title: 'Understand the problem', line: 'Fall in love with the problem, not the solution. Know who has it, how often, and what it costs them, and back that up with data before deciding what to build.' },
+  { title: 'Map the journey', line: 'Map out the product journey for each user, from the first time they hear about it to the day they rely on it. The gaps usually show up in the handoffs.' },
+  { title: 'Know what the build needs', line: 'Understand every requirement before writing code. Work end to end, and know when to pull others in.' },
+  { title: 'Mindless when it works', line: 'When it works, people move through the product without thinking about it. They remember what they got done, not how they did it.' },
 ];
 
+// About me, in his words (2026-11-25).
 export const STATEMENT =
-  "As a builder in today's world, I'm responsible for all sides of a product. It has to be visually clean, and seamless enough that people forget they're on it, but still memorable and identifiable.";
-export const CLOSER = "Anybody can have an idea. Not everybody can think through an entire product. That's what I do.";
+  "I'm a founding product engineer at vers1ons, where I've built everything from licensing to payouts to the mobile app. Before that I interned at Techstars, working with startups in their accelerator program, and did client strategy for EY wavespace through USC. From all of it, I've realized that coding is the easy part now. The products that win stay closest to the people using them, and understand and sell the problem better than anyone else.";
 
 export const EXPERIENCE: { when: string; role: string; where: string; line: string; href?: string }[] = [
   { when: '2025 – now', role: 'Founding Product Engineer', where: 'vers1ons', line: 'Product, design and code for music licensing and distribution.', href: '/work/vers1ons/' },
@@ -54,13 +59,6 @@ export const WORK_META: Record<string, { category: string; did: string[] }> = {
 export const START = [
   { id: 'vers1ons', why: 'Where I lead product, design, and code for music licensing and distribution.' },
   { id: 'vera', why: 'A review agent for AI-written code, built alone from the research to the release.' },
-];
-
-// About's numbers, his own (the entries' impact and his Ignite line).
-export const STATS = [
-  { value: '200+', label: 'beta users on vers1ons' },
-  { value: '329', label: 'pull requests merged' },
-  { value: '50+', label: 'students mentored' },
 ];
 
 export const RESUME = '/nahuel-delias-resume.pdf';

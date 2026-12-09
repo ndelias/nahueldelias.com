@@ -22,13 +22,10 @@
 // instead of lifting away.
 import { getImage } from 'astro:assets';
 import type { ImageMetadata } from 'astro';
-import { cardImpact, stillOf } from '../../lib/entries';
-import { WORK_META, work } from '../../lib/home';
-import { settingsFor } from '../../lib/layout-settings';
+import { stillOf } from '../../lib/entries';
+import { LINE, WORK_META, work } from '../../lib/home';
 import EntryImage from '../EntryImage.astro';
-import { SPLIT_LEAD } from './split-lead';
 
-const { text } = settingsFor('split-lead', SPLIT_LEAD);
 const ND = 'M11 100V11L75 89V0M75 11h11a39 39 0 0 1 0 78H75';
 const SIZES = '(max-width: 899px) 100vw, 50vw';
 const WIDTHS = [640, 1280, 1920];
@@ -43,7 +40,6 @@ const cards = work().map(({ entry, href }) => ({
   meta: WORK_META[entry.id.split('/').pop() ?? ''],
   still: stillOf(entry),
   reel: entry.data.video,
-  impact: cardImpact(entry),
 }));
 const later = await Promise.all(cards.map((c) => (raster(c.still) ? getImage({ src: c.still, format: 'avif', widths: WIDTHS, sizes: SIZES }) : undefined)));
 ---
@@ -52,7 +48,7 @@ const later = await Promise.all(cards.map((c) => (raster(c.still) ? getImage({ s
     <svg class="mark" data-nd-target viewBox="0 0 136 100" aria-hidden="true" focusable="false">
       <path d={ND} fill="none" stroke="currentColor" stroke-width="22" />
     </svg>
-    <h1><span class="visually-hidden">Nahuel D'Elias, product engineer. </span>{text.line}</h1>
+    <h1><span class="visually-hidden">Nahuel D'Elias, product engineer. </span>{LINE}</h1>
   </section>
 
   <div class="works-head">

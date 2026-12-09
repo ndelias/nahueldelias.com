@@ -66,8 +66,9 @@ The ND mark is ink only. The Bauhaus colours are --yellow (#F6C800, both
 themes), --art-red (#D4452C / #E2563C) and --art-blue (#1F4C9E / #3A68C4):
 blocks, shapes, rules and pixels of colour (the phone menu's current page,
 hover rules, the Works view switch, About's duotones), never body text.
-Easing for page motion: cubic-bezier(0.2, 0.7, 0.2, 1). The homepage
-constellation moves on springs instead (src/lib/orbit.ts).
+Easing for page motion: cubic-bezier(0.2, 0.7, 0.2, 1). Springy pieces
+(the Works view switch, the photo's tilt) use cubic-bezier(0.34, 1.45,
+0.5, 1).
 
 ## Working agreement
 - One §9 step per session. Plan first, list files you'll touch.
