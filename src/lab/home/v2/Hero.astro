@@ -1,0 +1,323 @@
+---
+// Round 6, F5 · System (2026-12-08). Nahuel picked F / F2, then asked for:
+// the mark and statement smaller, so the work is among the first things you
+// see; the intro's ND gliding into place here instead of the screen lifting;
+// and beside them a Bauhaus drawing in thin lines, "techy, like systems",
+// that answers the cursor (references: a circuit-like Bauhaus collage and
+// poster studies of blocks and circles).
+//
+// The drawing is wires on hairlines with dots at their joins, and the
+// primary shapes resting on them. On load the wires draw in and the shapes
+// arrive one after another; then a signal runs along the wires now and
+// again, and the shapes drift against the pointer, each at its own depth,
+// on a light spring. All decorative, hidden from assistive tech; still with
+// reduced motion.
+//
+// Bauhaus red and blue are art colours here only, like --yellow: blocks,
+// never text.
+interface Props {
+  /**
+   * The system drawing beside the statement. Off since 2026-12-08: Nahuel
+   * set it aside ("extra") to settle the layout first; kept here, with
+   * F6 to F8 (system.ts), to come back to.
+   */
+  art?: boolean;
+  /** On the footer's grey, full width: the top of the page set apart from the work. */
+  band?: boolean;
+}
+const { art = false, band = false } = Astro.props;
+const DRAFT = 'Product engineer who builds closest to the people using it.';
+const ND = 'M11 100V11L75 89V0M75 11h11a39 39 0 0 1 0 78H75';
+
+// The wires, each one path; the signal travels the long ones.
+const WIRES = [
+  'M8 64H196V196',
+  'M196 196L322 322',
+  'M92 268H470',
+  'M584 16V252L452 384',
+  'M300 16V112H420',
+  'M470 268V352H592',
+];
+const NODES: [number, number][] = [[8, 64], [196, 196], [322, 322], [92, 268], [470, 268], [584, 16], [452, 384], [300, 16], [420, 112], [592, 352]];
+---
+<section class:list={['hero', { solo: !art, band }]}>
+  <div class="who">
+    <svg class="mark" data-nd-target viewBox="0 0 136 100" aria-hidden="true" focusable="false">
+      <path d={ND} fill="none" stroke="currentColor" stroke-width="22" />
+    </svg>
+    <h1>{DRAFT}</h1>
+  </div>
+
+  {art && (
+  <svg class="art" viewBox="0 0 600 400" aria-hidden="true" focusable="false" data-art>
+    <defs>
+      <pattern id="art-hatch" width="8" height="8" patternUnits="userSpaceOnUse">
+        <path d="M0 4H8" stroke="currentColor" stroke-width="1.25" />
+      </pattern>
+      <pattern id="art-rungs" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(-50)">
+        <rect width="7" height="14" fill="currentColor" />
+      </pattern>
+    </defs>
+
+    {/* Shapes, back to front; data-d is the depth they drift at. */}
+    <g class="shape" data-d="10" data-p="0" style="--i:0"><circle cx="388" cy="176" r="128" fill="var(--art-blue)" /></g>
+    <g class="shape" data-d="22" data-p="2" style="--i:1"><rect x="236" y="78" width="300" height="104" fill="var(--art-red)" /></g>
+    <g class="shape" data-d="30" data-p="1" style="--i:2"><path d="M196 262L330 62V262Z" fill="var(--yellow)" /></g>
+    <g class="shape" data-d="16" style="--i:3"><rect x="430" y="206" width="112" height="96" fill="var(--art-paper)" /></g>
+    <g class="shape" data-d="36" data-p="3" style="--i:4"><path d="M262 392L388 236L514 392Z" fill="url(#art-hatch)" stroke="currentColor" stroke-width="1.5" /></g>
+    <g class="shape" data-d="26" style="--i:5"><rect x="118" y="20" width="58" height="26" fill="var(--art-red)" /></g>
+    <g class="shape" data-d="40" style="--i:6"><rect x="470" y="40" width="34" height="120" fill="url(#art-rungs)" transform="rotate(40 487 100)" /></g>
+
+    {/* The system: hairline wires, dots at the joins, a signal on each. */}
+    <g class="wires">
+      {WIRES.map((d, i) => <path class="wire" d={d} pathLength="100" style={`--i:${i}`} />)}
+      {WIRES.map((d, i) => <path class="pulse" d={d} pathLength="100" style={`--i:${i}`} />)}
+      {NODES.map(([x, y], i) => <circle class="node" cx={x} cy={y} r="5" style={`--i:${i}`} />)}
+    </g>
+  </svg>
+  )}
+</section>
+
+<script>
+  // Arrival waits for the intro (if there is one) to land; then the drift.
+  const art = document.querySelector<SVGSVGElement>('[data-art]');
+  const root = document.documentElement;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (art) {
+    const go = () => {
+      art.classList.add('go');
+      // Once arrived, shapes answer at once (no entrance stagger).
+      setTimeout(() => art.classList.add('settled'), 1600);
+    };
+    if (root.classList.contains('intro')) {
+      new MutationObserver((_, o) => {
+        if (!root.classList.contains('intro')) { o.disconnect(); go(); }
+      }).observe(root, { attributes: true, attributeFilter: ['class'] });
+    } else go();
+
+    if (!reduce && matchMedia('(pointer: fine)').matches) {
+      const shapes = [...art.querySelectorAll<SVGGElement>('.shape')].map((el) => ({ el, d: Number(el.dataset.d), x: 0, y: 0, vx: 0, vy: 0 }));
+      let tx = 0, ty = 0, raf = 0;
+      // A soft spring per shape, so the deeper ones lag and overshoot a touch.
+      const step = () => {
+        let moving = false;
+        for (const s of shapes) {
+          const gx = -tx * s.d, gy = -ty * s.d;
+          s.vx = (s.vx + (gx - s.x) * 0.06) * 0.82;
+          s.vy = (s.vy + (gy - s.y) * 0.06) * 0.82;
+          s.x += s.vx; s.y += s.vy;
+          s.el.style.translate = `${s.x.toFixed(2)}px ${s.y.toFixed(2)}px`;
+          if (Math.abs(s.vx) + Math.abs(s.vy) + Math.abs(gx - s.x) + Math.abs(gy - s.y) > 0.05) moving = true;
+        }
+        raf = moving ? requestAnimationFrame(step) : 0;
+      };
+      addEventListener('pointermove', (e) => {
+        tx = e.clientX / innerWidth - 0.5;
+        ty = e.clientY / innerHeight - 0.5;
+        if (!raf) raf = requestAnimationFrame(step);
+      });
+    }
+  }
+
+  // The intro's ND lands on this page's mark instead of lifting away: as the
+  // mark turns upright it glides to where the mark sits here and takes its
+  // size, the screen behind it fading.
+  const target = document.querySelector<SVGSVGElement>('[data-nd-target]');
+  if (target && root.classList.contains('intro')) {
+    const overlay = document.querySelector<HTMLElement>('.nd-intro');
+    const svg = overlay?.querySelector('svg');
+    const land = () => {
+      if (!overlay || !svg || !root.classList.contains('intro')) return;
+      const a = svg.getBoundingClientRect();
+      const b = target.getBoundingClientRect();
+      overlay.classList.add('land');
+      svg.style.transform = `translate(${b.left - a.left}px, ${b.top - a.top}px) scale(${b.width / a.width})`;
+      const done = () => root.classList.remove('intro', 'intro-skip');
+      svg.addEventListener('transitionend', done, { once: true });
+      setTimeout(done, 900);
+    };
+    addEventListener('animationend', (e) => { if (e.animationName === 'nd-turn') land(); });
+    // Skipped: land now rather than lift.
+    ['pointerdown', 'keydown', 'wheel'].forEach((t) => addEventListener(t, land, { once: true }));
+  }
+</script>
+
+<style>
+  .hero {
+    --art-red: light-dark(#d4452c, #e2563c);
+    --art-blue: light-dark(#1f4c9e, #3a68c4);
+    --art-paper: light-dark(#cfd3d4, #4a4d50);
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    align-items: end;
+    gap: var(--space-48);
+    padding: 112px 0 var(--space-48);
+  }
+  /* The grey band: the footer's colour, edge to edge (out through the
+     page's side inset), so the opening and the work read as two parts. */
+  .band {
+    margin-inline: calc(-1 * var(--frame-inset));
+    padding-inline: var(--frame-inset);
+    padding-bottom: var(--space-64);
+    background: var(--surface);
+    /* Up behind the header too where it sits above the page (phones): the
+       shadow paints with backgrounds, so the header's words stay on top. */
+    box-shadow: 0 -160px 0 var(--surface);
+  }
+  /* Without the drawing, one column. */
+  .solo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mark {
+    display: block;
+    width: 168px;
+    height: auto;
+    color: var(--ink);
+  }
+  /* Hidden until the intro's ND lands on it. */
+  :global(.intro) .mark {
+    visibility: hidden;
+  }
+  h1 {
+    max-width: 18ch;
+    margin: var(--space-32) 0 0;
+    font-size: clamp(2rem, 1.25rem + 1.9vw, 3.25rem);
+    font-weight: var(--weight-medium);
+    line-height: 1.04;
+    letter-spacing: -0.03em;
+  }
+
+  .art {
+    display: block;
+    width: 100%;
+    max-height: 340px;
+    color: var(--ink);
+    overflow: visible;
+  }
+  .shape {
+    opacity: 0;
+    transform: scale(0.92);
+    transform-box: fill-box;
+    transform-origin: center;
+    transition:
+      opacity 520ms var(--ease) calc(var(--i) * 90ms + 240ms),
+      transform 760ms cubic-bezier(0.34, 1.3, 0.5, 1) calc(var(--i) * 90ms + 240ms);
+  }
+  .shape > * {
+    opacity: 0.9;
+    transition: opacity 360ms var(--ease);
+  }
+  /* F6 · Map: a project pointed at in the grid lifts its shape here; the
+     other projects' shapes step back. */
+  .art:global(.settled) .shape {
+    transition-delay: 0ms;
+  }
+  .art:global(.go) .shape:global(.lit) {
+    transform: scale(1.06);
+  }
+  .art :global(.dim) > * {
+    opacity: 0.22;
+  }
+  .wire,
+  .pulse {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+  }
+  .wire {
+    stroke-dasharray: 100;
+    stroke-dashoffset: 100;
+    transition: stroke-dashoffset 1100ms var(--ease) calc(var(--i) * 70ms);
+  }
+  .node {
+    fill: currentColor;
+    transform: scale(0);
+    transform-box: fill-box;
+    transform-origin: center;
+    transition: transform 420ms cubic-bezier(0.34, 1.6, 0.5, 1) calc(var(--i) * 60ms + 600ms);
+  }
+  .art:global(.go) .shape,
+  .art:global(.go) .node {
+    opacity: 1;
+    transform: none;
+  }
+  .art:global(.go) .wire {
+    stroke-dashoffset: 0;
+  }
+  /* The signal: a short bright dash running a wire end to end, each on
+     its own beat so they never all fire at once. */
+  .pulse {
+    stroke: var(--art-red);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-dasharray: 4 196;
+    stroke-dashoffset: 4;
+    opacity: 0;
+  }
+  .art:global(.go) .pulse {
+    animation: art-pulse 5.2s linear calc(var(--i) * 1.3s + 1.8s) infinite;
+  }
+  @keyframes art-pulse {
+    0% {
+      stroke-dashoffset: 4;
+      opacity: 1;
+    }
+    38% {
+      stroke-dashoffset: -100;
+      opacity: 1;
+    }
+    39%,
+    100% {
+      stroke-dashoffset: -100;
+      opacity: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .shape,
+    .wire,
+    .node {
+      transition: none;
+    }
+    .art:global(.go) .pulse {
+      animation: none;
+    }
+  }
+
+  @media (max-width: 899.98px) {
+    .hero {
+      grid-template-columns: 1fr;
+      gap: var(--space-32);
+      padding-top: var(--space-32);
+    }
+    .art {
+      max-height: 240px;
+    }
+  }
+  @media (max-width: 639.98px) {
+    .mark {
+      width: 112px;
+    }
+    h1 {
+      margin-top: var(--space-24);
+      font-size: 2rem;
+    }
+    /* Not on phones yet: the work comes first on a small screen. */
+    .art {
+      display: none;
+    }
+  }
+</style>
+
+<style is:global>
+  /* The intro landing (Hero.astro's script): no lift; the screen fades as
+     the mark glides to its place. */
+  .intro .nd-intro.land {
+    animation: none;
+    background: transparent;
+    transition: background-color 560ms var(--ease);
+  }
+  .nd-intro.land svg {
+    transform-origin: 0 0;
+    transition: transform 760ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+</style>
