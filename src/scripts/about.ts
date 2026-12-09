@@ -4,23 +4,13 @@
 // the suit in pixels. Out of the page's HTML, which has to fit the first
 // round trip for the largest paint to land in time.
 
+import { pixelText } from './pixel-text';
+
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const fine = matchMedia('(pointer: fine)').matches;
 
 // The pointer, for the pixel circles: through the name and "Get in
 // touch", the photo, and the suit.
-if (fine && !reduce) {
-  for (const el of document.querySelectorAll<HTMLElement>('[data-pxt]')) {
-    el.addEventListener('pointermove', (e) => {
-      const r = el.getBoundingClientRect();
-      el.style.setProperty('--x', `${e.clientX - r.left}px`);
-      el.style.setProperty('--y', `${e.clientY - r.top}px`);
-    });
-    // Armed on the first visit of the pointer, and from then on.
-    el.addEventListener('pointerenter', () => el.classList.add('hot', 'armed'));
-    el.addEventListener('pointerleave', () => el.classList.remove('hot'));
-  }
-}
+pixelText();
 
 // Pixels in a duotone: the picture shrunk to `cols` across, each pixel's
 // lightness cut to five steps between the tone's dark and light.
@@ -180,5 +170,3 @@ if (px) {
   addEventListener('resize', render);
 }
 
-// A module, so its names stay its own.
-export {};

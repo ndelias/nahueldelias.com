@@ -19,12 +19,16 @@
 // show and the grid is the page.
 //
 // On a first visit the intro's ND (Intro.astro) lands on the mark here
-// instead of lifting away.
+// instead of lifting away. Pointed at, the mark breaks into pixels of a
+// primary colour, the next one each time (PixelDefs.astro), and the page
+// ends as About does, on "Get in touch" (Close.astro), not the footer.
 import { getImage } from 'astro:assets';
 import type { ImageMetadata } from 'astro';
 import { stillOf } from '../../lib/entries';
 import { LINE, WORK_META, work } from '../../lib/home';
 import EntryImage from '../EntryImage.astro';
+import PixelDefs from '../PixelDefs.astro';
+import Close from './Close.astro';
 
 const ND = 'M11 100V11L75 89V0M75 11h11a39 39 0 0 1 0 78H75';
 const SIZES = '(max-width: 899px) 100vw, 50vw';
@@ -45,9 +49,11 @@ const later = await Promise.all(cards.map((c) => (raster(c.still) ? getImage({ s
 ---
 <main class="works">
   <section class="hero">
-    <svg class="mark" data-nd-target viewBox="0 0 136 100" aria-hidden="true" focusable="false">
-      <path d={ND} fill="none" stroke="currentColor" stroke-width="22" />
-    </svg>
+    <span class="mark" data-nd-target data-pxt data-pxt-cycle aria-hidden="true">
+      {['txt', 'ghost a', 'ghost b'].map((c) => (
+        <svg class={c} viewBox="0 0 136 100" focusable="false"><path d={ND} fill="none" stroke="currentColor" stroke-width="22" /></svg>
+      ))}
+    </span>
     <h1><span class="visually-hidden">Nahuel D'Elias, product engineer. </span>{LINE}</h1>
   </section>
 
@@ -95,7 +101,10 @@ const later = await Promise.all(cards.map((c) => (raster(c.still) ? getImage({ s
       </li>
     ))}
   </ul>
+
+  <Close cycle />
 </main>
+<PixelDefs />
 
 <script>
   const root = document.documentElement;
@@ -128,7 +137,7 @@ const later = await Promise.all(cards.map((c) => (raster(c.still) ? getImage({ s
   // The intro's ND lands on this page's mark instead of lifting away: as
   // the mark turns upright it glides to where the mark sits and takes its
   // size, the screen behind it fading.
-  const target = document.querySelector<SVGSVGElement>('[data-nd-target]');
+  const target = document.querySelector<HTMLElement>('[data-nd-target]');
   if (target && root.classList.contains('intro')) {
     const overlay = document.querySelector<HTMLElement>('.nd-intro');
     const svg = overlay?.querySelector('svg');
@@ -150,7 +159,7 @@ const later = await Promise.all(cards.map((c) => (raster(c.still) ? getImage({ s
 
 <style>
   .works {
-    padding: 0 var(--frame-inset) var(--space-96);
+    padding: 0 var(--frame-inset);
   }
 
   /* The opening, on the footer's grey, edge to edge (out through the
@@ -163,11 +172,20 @@ const later = await Promise.all(cards.map((c) => (raster(c.still) ? getImage({ s
     background: var(--surface);
     box-shadow: 0 -160px 0 var(--surface);
   }
+  /* The mark breaks into pixels at the pointer, as About's name does
+     (PixelDefs.astro), in the next primary colour each time. */
   .mark {
     display: block;
     width: 168px;
-    height: auto;
     color: var(--ink);
+  }
+  .mark svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .mark.hot {
+    --r: 110px;
   }
   /* Hidden until the intro's ND lands on it. */
   :global(.intro) .mark {
@@ -525,9 +543,6 @@ const later = await Promise.all(cards.map((c) => (raster(c.still) ? getImage({ s
   }
 
   @media (max-width: 899.98px) {
-    .hero {
-      padding-top: var(--space-32);
-    }
     .g {
       grid-template-columns: 1fr;
     }
@@ -539,7 +554,12 @@ const later = await Promise.all(cards.map((c) => (raster(c.still) ? getImage({ s
       margin-bottom: var(--space-8);
     }
   }
+  /* Below 640 the header sits above the page; from 640 it floats over
+     the top, and the hero's padding clears it. */
   @media (max-width: 639.98px) {
+    .hero {
+      padding-top: var(--space-32);
+    }
     .mark {
       width: 112px;
     }

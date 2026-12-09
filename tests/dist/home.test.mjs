@@ -1,8 +1,9 @@
 // The homepage (/), in Chrome against the shipped build (dist/): Works.
 // The ND mark and Nahuel's line, then a card for every project in order,
 // each to its page. Readable without JS (the grid, no view switch); with
-// JS the switch changes the view and a card plays its reel while pointed
-// at. /work forwards here; About has its own page (about.test.mjs).
+// JS the switch changes the view, a card plays its reel while pointed
+// at, and the ND breaks into pixels. It ends on Get in touch. /work
+// forwards here; About has its own page (about.test.mjs).
 
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -166,4 +167,26 @@ test('the line is the largest paint, on a phone and on a desktop', async () => {
     assert.equal(lcp, 'h1', `the largest paint at ${viewport.width} is ${lcp}`);
     await ctx.close();
   }
+});
+
+test('the ND breaks into pixels at the pointer, a new primary each visit; the page ends on Get in touch, not the footer', async () => {
+  const { ctx, page } = await open();
+  await page.waitForFunction(() => document.querySelector('.works img:not([data-later-src])'));
+  const ghosts = () => page.evaluate(() => [...document.querySelectorAll('.mark .ghost')].map((g) => getComputedStyle(g).visibility));
+  assert.deepEqual(await ghosts(), ['hidden', 'hidden'], 'the pixel copies show before the pointer comes');
+  const m = await page.locator('.mark').boundingBox();
+  const tones = [];
+  for (let i = 0; i < 3; i++) {
+    await page.mouse.move(700, 600);
+    await page.mouse.move(m.x + m.width / 2, m.y + m.height / 2);
+    tones.push(await page.evaluate(() => document.querySelector('.mark').style.getPropertyValue('--tone')));
+  }
+  assert.deepEqual(tones, ['var(--art-red)', 'var(--yellow)', 'var(--art-blue)']);
+  assert.deepEqual(await ghosts(), ['visible', 'visible']);
+  const end = await page.evaluate(() => ({
+    close: document.querySelector('.works .close a.big')?.getAttribute('href'),
+    footer: !!document.querySelector('footer.site-foot'),
+  }));
+  assert.deepEqual(end, { close: 'mailto:njdelias@gmail.com', footer: false });
+  await ctx.close();
 });

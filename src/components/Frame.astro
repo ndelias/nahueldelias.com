@@ -13,8 +13,9 @@
 // links are simply shown. The current page sits on a black pill
 // (the ink; light in dark). Any other link, hovered, tips up like a block
 // to show the same pill. With `contact`, the bottom-right corner carries
-// the resume (a new tab) and Contact (email), small. Every page but /about
-// ends on the site footer (Footer.astro), after the frame.
+// the resume (a new tab) and Contact (email), small. Every page but / and
+// /about ends on the site footer (Footer.astro), after the frame; those
+// two end on Get in touch (home/Close.astro) instead.
 import Footer from './Footer.astro';
 import Icon from './Icon.astro';
 import Logo from './Logo.astro';
@@ -26,8 +27,8 @@ interface Props {
   /** The page loads deferred.css in its head, which the footer's styles
       are in (Footer.astro). */
   deferred?: boolean;
-  /** The site footer. Off on /about, which closes on its own Get in
-      touch. */
+  /** The site footer. Off on / and /about, which close on their own Get
+      in touch (home/Close.astro). */
   footer?: boolean;
 }
 const { contact = false, deferred = false, footer = true } = Astro.props;

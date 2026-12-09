@@ -2,7 +2,8 @@
 // The homepage (/): Works (src/components/home/Works.astro), chosen in the
 // design lab on 2026-12-08. About moved to /about; /work forwards here.
 // Server-rendered and readable without JS; after the first paint
-// src/scripts/works.ts plays a card's reel while it's pointed at.
+// src/scripts/works.ts plays a card's reel while it's pointed at. It ends
+// on its own "Get in touch", as /about does, so no site footer.
 import AfterLoad from '../components/AfterLoad.astro';
 import Frame from '../components/Frame.astro';
 import Works from '../components/home/Works.astro';
@@ -10,7 +11,7 @@ import Base from '../layouts/Base.astro';
 import behaviour from '../scripts/works.ts?worker&url';
 ---
 <Base title="Nahuel D'Elias — Product engineer" description="Nahuel D'Elias is a product engineer who works closely with users and clients. vers1ons, Vera, and the rest of his work." preload={['sans-500', 'mono-400']}>
-  <Frame>
+  <Frame footer={false}>
     <Works />
   </Frame>
   <AfterLoad src={behaviour} />

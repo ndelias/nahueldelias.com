@@ -22,7 +22,8 @@
 // how he thinks opens on a push-down. Still under reduced motion.
 //
 // The words are his (lib/home.ts).
-import Icon from '../Icon.astro';
+import PixelDefs from '../PixelDefs.astro';
+import Close from './Close.astro';
 import { Image, getImage } from 'astro:assets';
 import photo from '../../assets/about/photo.webp';
 import flag from '../../assets/about/gallery/flag.jpg';
@@ -50,19 +51,16 @@ const byId = Object.fromEntries(work().map((w) => [w.entry.id.split('/').pop(), 
 
 // The statement, with vers1ons linked where he names it.
 const [before, after] = STATEMENT.split(/vers1ons(.*)/s);
-const EMAIL = LINKS.find((l) => l.href.startsWith('mailto:'))!;
-const CLOSE = 'Get in touch';
 ---
 <main class="ab">
   <svg class="defs" aria-hidden="true" focusable="false">
     {/* Duotones: shadows in the colour, lights in the paper (yellow: ink to
-        yellow). Pixels: a dot sampled per cell, grown to fill it. */}
+        yellow). The pixel filters are PixelDefs'. */}
     <filter id="duo-red" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="0" /><feComponentTransfer><feFuncR type="table" tableValues="0.831 0.949" /><feFuncG type="table" tableValues="0.271 0.945" /><feFuncB type="table" tableValues="0.173 0.929" /></feComponentTransfer></filter>
     <filter id="duo-blue" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="0" /><feComponentTransfer><feFuncR type="table" tableValues="0.122 0.949" /><feFuncG type="table" tableValues="0.298 0.945" /><feFuncB type="table" tableValues="0.62 0.929" /></feComponentTransfer></filter>
     <filter id="duo-yellow" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="0" /><feComponentTransfer><feFuncR type="table" tableValues="0.106 0.965" /><feFuncG type="table" tableValues="0.102 0.784" /><feFuncB type="table" tableValues="0.094 0" /></feComponentTransfer></filter>
-    <filter id="px-a" x="0" y="0" width="100%" height="100%"><feFlood x="7" y="7" width="2" height="2" /><feComposite width="16" height="16" /><feTile result="t" /><feComposite in="SourceGraphic" in2="t" operator="in" /><feMorphology operator="dilate" radius="7" /></filter>
-    <filter id="px-b" x="0" y="0" width="100%" height="100%"><feFlood x="3" y="3" width="2" height="2" /><feComposite width="8" height="8" /><feTile result="t" /><feComposite in="SourceGraphic" in2="t" operator="in" /><feMorphology operator="dilate" radius="3" /></filter>
   </svg>
+  <PixelDefs />
   <section class="top">
     <div class="intro">
       <p class="kicker mono">Product engineer</p>
@@ -173,26 +171,8 @@ const CLOSE = 'Get in touch';
     </div>
   </section>
 
-  <section class="close">
-    <a class="big" href={EMAIL.href} data-pxt aria-label={`${CLOSE}: email Nahuel`}>
-      <span class="txt">{CLOSE}</span><span class="ghost a" aria-hidden="true">{CLOSE}</span><span class="ghost b" aria-hidden="true">{CLOSE}</span>
-    </a>
-    <ul class="links">
-      <li><a href={EMAIL.href}>Email</a></li>
-      {LINKS.filter((l) => l !== EMAIL).map((l) => <li><a href={l.href} target="_blank" rel="noopener">{l.label}</a></li>)}
-      <li><a href={RESUME} target="_blank" rel="noopener">Resume</a></li>
-    </ul>
-    <p class="fine mono"><span><Icon name="copyright" label="Copyright" /> 2026 Nahuel D'Elias</span><span>{EMAIL.href.replace('mailto:', '')}</span></p>
-  </section>
+  <Close />
 </main>
-
-<style is:global>
-  @property --r {
-    syntax: '<length>';
-    inherits: true;
-    initial-value: 0px;
-  }
-</style>
 
 <style>
   .ab {
@@ -625,82 +605,6 @@ const CLOSE = 'Get in touch';
     color: var(--muted);
   }
 
-  /* The close: "Get in touch", huge, its letters warming to the cursor. */
-  .close {
-    margin-top: var(--space-64);
-    padding: var(--space-96) 0 var(--space-32);
-    border-top: 1px solid var(--line);
-  }
-  .big {
-    display: block;
-    width: fit-content;
-    color: var(--ink);
-    font-size: clamp(3.5rem, 1rem + 10vw, 12rem);
-    font-weight: var(--weight-medium);
-    line-height: 0.9;
-    letter-spacing: -0.05em;
-    text-decoration: none;
-  }
-  /* Pixels through the letters: two copies of the words over them, in
-     big pale pixels and small pixels of the photo's colour, shown in a
-     circle at the pointer while the words themselves give way there. */
-  [data-pxt] {
-    --r: 0px;
-  }
-  .big {
-    position: relative;
-  }
-  [data-pxt].hot {
-    --r: 200px;
-  }
-  [data-pxt] :is(.txt, .ghost) {
-    transition: --r 200ms var(--ease);
-  }
-  /* Until the pointer first comes (.armed), the words are plain and the
-     pixel copies hidden. A mask, even one that shows nothing, doesn't keep
-     text out of the largest paint; the filtered copy behind it counted as
-     the name and painted up to half a second late. */
-  [data-pxt].armed .txt {
-    -webkit-mask: radial-gradient(circle var(--r) at var(--x, 50%) var(--y, 50%), transparent 45%, #000 85%);
-    mask: radial-gradient(circle var(--r) at var(--x, 50%) var(--y, 50%), transparent 45%, #000 85%);
-  }
-  [data-pxt]:not(.armed) .ghost {
-    visibility: hidden;
-  }
-  .ghost {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    user-select: none;
-    -webkit-mask: radial-gradient(circle var(--r) at var(--x, 50%) var(--y, 50%), #000 55%, transparent 100%);
-    mask: radial-gradient(circle var(--r) at var(--x, 50%) var(--y, 50%), #000 55%, transparent 100%);
-  }
-  .ghost.a {
-    color: color-mix(in srgb, var(--tone) 35%, var(--bg));
-    filter: url(#px-a);
-  }
-  .ghost.b {
-    color: var(--tone);
-    filter: url(#px-b);
-  }
-  .big .ghost {
-    padding: inherit;
-  }
-  .big:focus-visible {
-    outline: var(--focus-ring);
-    outline-offset: 8px;
-  }
-  .close .links {
-    margin-top: var(--space-48);
-  }
-  .fine {
-    display: flex;
-    justify-content: space-between;
-    margin: var(--space-96) 0 0;
-    color: var(--muted);
-    font-size: var(--text-mono);
-    letter-spacing: var(--tracking-mono);
-  }
 
   /* The Bauhaus colours, as blocks and shapes only. */
   .shape {
@@ -831,7 +735,6 @@ const CLOSE = 'Get in touch';
     .st,
     .plus::before,
     .plus::after,
-    [data-pxt] :is(.txt, .ghost),
     .lens,
     .px img {
       transition: none;
@@ -850,7 +753,6 @@ const CLOSE = 'Get in touch';
     }
     .top {
       grid-template-columns: 1fr;
-      padding-top: var(--space-32);
     }
     .portrait {
       width: min(80%, 360px);
@@ -882,9 +784,12 @@ const CLOSE = 'Get in touch';
     .when {
       width: 100%;
     }
-    .fine {
-      flex-direction: column;
-      gap: var(--space-8);
+  }
+  /* Below 640 the header sits above the page; from 640 it floats over
+     the top, and the padding clears it. */
+  @media (max-width: 639.98px) {
+    .top {
+      padding-top: var(--space-32);
     }
   }
 </style>
