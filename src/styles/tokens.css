@@ -30,9 +30,13 @@
   /* vers1ons' own color, from its product's lavender: the numbers of the
      hub and its parts, so the project reads apart from the rest. */
   --vers1ons: light-dark(#6A4CD3, #A48FFF);
-  /* The phone menu's mark on the current page (Frame.astro), the same in
-     both themes. A block of colour, never text. */
+  /* The Bauhaus colours (2026-12-08). Yellow marks the current page in the
+     phone menu and lights rules on hover; red and blue are the Works view
+     switch's blocks and About's duotones, bars, and shapes. Blocks, shapes
+     and pixels of colour, never text. */
   --yellow: #F6C800;
+  --art-red: light-dark(#d4452c, #e2563c);
+  --art-blue: light-dark(#1f4c9e, #3a68c4);
 
   /* Type. Instrument Sans for reading, DM Mono for all metadata. Sizes in rem
      so they follow the reader's font size; the px values are from the canvas. */

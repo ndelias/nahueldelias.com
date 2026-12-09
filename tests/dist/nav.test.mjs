@@ -31,14 +31,14 @@ const html = (page) => page.evaluate(() => document.documentElement.className.sp
 test('the phone menu opens under the header, and Esc closes it and returns focus', async () => {
   const ctx = await browser.newContext({ viewport: PHONE });
   const page = await ctx.newPage();
-  await page.goto(server.origin + '/work/', { waitUntil: 'load' });
+  await page.goto(server.origin + '/', { waitUntil: 'load' });
   const drawer = () => page.evaluate(() => getComputedStyle(document.querySelector('#site-menu')).visibility);
   assert.equal(await drawer(), 'hidden');
   await page.click('[data-menu-button]');
   assert.equal(await page.getAttribute('[data-menu-button]', 'aria-expanded'), 'true');
   await page.waitForTimeout(600);
   assert.equal(await drawer(), 'visible');
-  assert.ok(await page.isVisible('#site-menu a[href="/work"][aria-current="page"]'));
+  assert.ok(await page.isVisible('#site-menu a[href="/"][aria-current="page"]'));
   await page.keyboard.press('Escape');
   assert.equal(await page.getAttribute('[data-menu-button]', 'aria-expanded'), 'false');
   assert.ok(await page.evaluate(() => document.activeElement.matches('[data-menu-button]')));
@@ -57,7 +57,7 @@ test('the intro plays on the first page of a visit, lifts on a tap, and not agai
   await page.mouse.click(200, 400);
   await page.waitForFunction(() => !document.documentElement.classList.contains('intro'), null, { timeout: 2000 });
   assert.equal(await page.isVisible('.nd-intro'), false);
-  await page.goto(server.origin + '/work/', { waitUntil: 'load' });
+  await page.goto(server.origin + '/about/', { waitUntil: 'load' });
   assert.ok(!(await html(page)).includes('intro'), 'the intro played again');
   await ctx.close();
 });

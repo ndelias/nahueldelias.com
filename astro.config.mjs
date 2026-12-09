@@ -15,8 +15,8 @@ export default defineConfig({
   // Motion (the money page): ~38KB there, nothing anywhere else.
   // The design lab (/_lab) exists only under `astro dev`.
   integrations: [mdx(), preact({ compat: true }), lab()],
-  // About became the homepage: old links to /about land there.
-  redirects: { '/about': '/' },
+  // Works became the homepage (2026-12-08): old links to /work land there.
+  redirects: { '/work': '/' },
   // Inline all CSS. It's a few KB per page, and a separate stylesheet would
   // put a render-blocking round trip in front of LCP. The default inlines
   // only under 4KB, a threshold the base styles already sit on.

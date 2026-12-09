@@ -32,8 +32,9 @@ read as evidence of craft, performance sense and taste.
   LCP gate is what holds the line. Still keep below-the-fold styles in
   src/styles/deferred.css and behaviours in src/scripts/ (loaded after the
   first paint by DeferredStyles/AfterLoad).
-- Image budgets (scripts/check-posters.mjs), AVIF: strip posters 40KB 1x /
-  80KB 2x; case study heroes 60KB up to 1344w / 120KB at 2688w.
+- Image budgets (scripts/check-posters.mjs), AVIF: posters 40KB 1x / 80KB
+  2x; other images (homepage cards, About's photos) and case study heroes
+  60KB up to 1344w / 120KB at 2688w.
 - Content schema rules must fail the build, not warn (§3):
   at most two `weight: 1` entries; `decision` required when weight ≤ 2;
   `hypothesis` required for section `data`; status badge rendered automatically.
@@ -61,8 +62,10 @@ read as evidence of craft, performance sense and taste.
 bg #F2F1ED / #161513 · surface #E8E6E0 / #211F1C · line #D3D0C8 / #34312C
 muted #67645E / #9A968E · ink #1B1A18 / #EDEBE6 · accent #2447F0 / #7D93FF
 Accent is only for links, focus rings and the Concept badge.
-The ND mark is ink only. --yellow (#F6C800, both themes) marks the current
-page in the phone menu, a block of colour, never text.
+The ND mark is ink only. The Bauhaus colours are --yellow (#F6C800, both
+themes), --art-red (#D4452C / #E2563C) and --art-blue (#1F4C9E / #3A68C4):
+blocks, shapes, rules and pixels of colour (the phone menu's current page,
+hover rules, the Works view switch, About's duotones), never body text.
 Easing for page motion: cubic-bezier(0.2, 0.7, 0.2, 1). The homepage
 constellation moves on springs instead (src/lib/orbit.ts).
 

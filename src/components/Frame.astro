@@ -4,8 +4,7 @@
 // bottom-center (/work puts the strip's controls there).
 //
 // Nav items render only once they have somewhere to go, the same rule as
-// sections: no dead links. The ND mark and the name lead home (/, the
-// About page). The rest sits in a row: the theme switch, the pages, and
+// sections: no dead links. The ND mark and the name lead home (/, Works). The rest sits in a row: the theme switch, the pages, and
 // Contact. Without JS the theme switch doesn't render. On a phone the row
 // folds into a menu: the mark (the name is read, not shown) and a menu
 // button, which opens the links under the header, pushing the page down.
@@ -13,10 +12,9 @@
 // it, as it does the theme switch); without JS there's no button and the
 // links are simply shown. The current page sits on a black pill
 // (the ink; light in dark). Any other link, hovered, tips up like a block
-// to show the same pill. On
-// /work (`contact`), the bottom-right corner carries the resume (a new tab)
-// and Contact (email), small. Every page but the homepage and /work ends on the
-// site footer (Footer.astro), after the frame.
+// to show the same pill. With `contact`, the bottom-right corner carries
+// the resume (a new tab) and Contact (email), small. Every page but /about
+// ends on the site footer (Footer.astro), after the frame.
 import Footer from './Footer.astro';
 import Icon from './Icon.astro';
 import Logo from './Logo.astro';
@@ -28,8 +26,8 @@ interface Props {
   /** The page loads deferred.css in its head, which the footer's styles
       are in (Footer.astro). */
   deferred?: boolean;
-  /** The site footer. Off on the homepage, and on /work, which is one
-      screen (the strip) with its own resume and contact corner. */
+  /** The site footer. Off on /about, which closes on its own Get in
+      touch. */
   footer?: boolean;
 }
 const { contact = false, deferred = false, footer = true } = Astro.props;
@@ -41,9 +39,9 @@ const pages = Object.keys(import.meta.glob('../pages/**/*.astro'));
 const exists = (path: string) => path === '/' || pages.some((p) => p === `../pages${path}.astro` || p === `../pages${path}/index.astro`);
 
 const NAV = [
-  { label: 'Work', href: '/work' },
+  { label: 'Work', href: '/' },
   { label: 'Motion', href: '/motion' },
-  { label: 'About', href: '/' },
+  { label: 'About', href: '/about' },
   { label: 'Log', href: '/log' },
 ].filter((item) => exists(item.href));
 
@@ -90,7 +88,7 @@ const bottom = Astro.slots.has('bottom-start') || Astro.slots.has('bottom-center
     </footer>
   )}
 </div>
-{footer && here !== '/' && <Footer nav={NAV} deferred={deferred} />}
+{footer && <Footer nav={NAV} deferred={deferred} />}
 
 <style>
   .frame {

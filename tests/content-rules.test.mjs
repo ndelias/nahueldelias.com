@@ -256,18 +256,12 @@ test("parts: they don't count toward the weight 1 cap and are never a homepage e
   });
   try {
     assert.equal(result.code, 0, `Two hubs plus parts should build:\n${result.output}`);
-    // The projects' page (/work, the homepage until About took /).
-    const home = await result.read('work/index.html');
-    assert.ok(home.includes('The hub'), 'the hub is on /work');
-    // Only as links under their hub: no frame, meta or Index row of their own.
-    const own = (html, attr) => (html.match(new RegExp(`<[^>]+${attr}[ >=]`, 'g')) ?? []).length;
-    assert.equal(own(home, 'data-project'), 2, 'a part is a project of its own on the homepage');
-    assert.equal(own(home, 'data-row'), 2, 'a part has its own Index row');
-    const lists = home.match(/aria-label="Parts of The hub"[^]*?<\/ol>/g) ?? [];
-    const outside = lists.reduce((html, list) => html.replace(list, ''), home);
-    assert.ok(!outside.includes('Only on the hub.'), "a part's line appears outside its hub's list");
-    assert.equal(lists.length, 2, "the hub's parts, in its project on the homepage and under it in the Index");
-    for (const list of lists) assert.ok(list.indexOf('Licensing part') < list.indexOf('Payouts part'), 'parts in build order');
+    // The homepage (Works): a card per project, the parts only on their hub.
+    const home = await result.read('index.html');
+    assert.ok(home.includes('The hub'), 'the hub is on the homepage');
+    const cards = home.match(/<a[^>]+class="card[ "]/g) ?? [];
+    assert.equal(cards.length, 2, 'a part is a card of its own on the homepage');
+    assert.ok(!home.includes('Licensing part') && !home.includes('Only on the hub.'), 'a part shows on the homepage');
     const hub = await result.read('work/hub/index.html');
     assert.ok(hub.includes('Licensing part') && hub.includes('Payouts part'), "the hub's matrix lists its parts");
     assert.match(hub, /Zero to one, in two parts/);

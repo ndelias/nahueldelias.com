@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Screenshots of the site, always over HTTP (never file://), against its
 // committed baselines, a gate. The baselines (tests/screens/) are the built
-// pages themselves, captured in CI: /work in both views, case study pages
-// full length, and /motion. Any change to how a page renders has to show up
+// pages themselves, captured in CI: the homepage, About, and case study
+// pages full length, and /motion. Any change to how a page renders has to show up
 // as a changed baseline in the PR diff.
 //
 //   node scripts/screens.mjs site [outDir]
@@ -38,16 +38,16 @@ const SITE_TOLERANCE = 16; // pixels
 // home-* names are from when it was the homepage);
 // `next` presses Next that many times first.
 const SITE = [
-  { name: 'home-index-1440-light', viewport: DESKTOP, colorScheme: 'light', view: 'index' },
-  { name: 'home-index-1440-dark', viewport: DESKTOP, colorScheme: 'dark', view: 'index' },
-  { name: 'home-index-390-light', viewport: PHONE, colorScheme: 'light', view: 'index' },
-  { name: 'home-index-390-dark', viewport: PHONE, colorScheme: 'dark', view: 'index' },
-  // W01 focused, at rest, on its poster: its montage never loads (shoot()).
-  { name: 'home-strip-1440-light', viewport: DESKTOP, colorScheme: 'light', view: 'strip' },
-  { name: 'home-strip-1440-dark', viewport: DESKTOP, colorScheme: 'dark', view: 'strip' },
-  { name: 'home-strip-390-light', viewport: PHONE, colorScheme: 'light', view: 'strip' },
-  { name: 'home-strip-390-dark', viewport: PHONE, colorScheme: 'dark', view: 'strip' },
-  // Case studies, full length.
+  { name: 'home-1440-light', viewport: DESKTOP, colorScheme: 'light', path: '/' },
+  { name: 'home-1440-dark', viewport: DESKTOP, colorScheme: 'dark', path: '/' },
+  { name: 'home-390-light', viewport: PHONE, colorScheme: 'light', path: '/' },
+  { name: 'home-390-dark', viewport: PHONE, colorScheme: 'dark', path: '/' },
+  // Reduced motion: the photos would otherwise take turns on a timer.
+  { name: 'about-1440-light', viewport: DESKTOP, colorScheme: 'light', path: '/about/', reducedMotion: 'reduce' },
+  { name: 'about-1440-dark', viewport: DESKTOP, colorScheme: 'dark', path: '/about/', reducedMotion: 'reduce' },
+  { name: 'about-390-light', viewport: PHONE, colorScheme: 'light', path: '/about/', reducedMotion: 'reduce' },
+  { name: 'about-390-dark', viewport: PHONE, colorScheme: 'dark', path: '/about/', reducedMotion: 'reduce' },
+
   { name: 'hub-1440-light', viewport: DESKTOP, colorScheme: 'light', path: '/work/vers1ons/' },
   { name: 'hub-1440-dark', viewport: DESKTOP, colorScheme: 'dark', path: '/work/vers1ons/' },
   { name: 'hub-390-light', viewport: PHONE, colorScheme: 'light', path: '/work/vers1ons/' },
@@ -85,60 +85,35 @@ async function loadAll(page) {
 }
 
 /** Load a page in a fresh context and put it in the given state. */
-async function shoot(browser, origin, { viewport, colorScheme, view, next = 0, path, reducedMotion = 'no-preference', oneScreen = false }) {
+async function shoot(browser, origin, { viewport, colorScheme, path, reducedMotion = 'no-preference', oneScreen = false }) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, colorScheme, reducedMotion });
   // Every visit lands in light; dark is the toggle's choice, saved before
   // the page loads, as a returning visitor's would be.
   if (colorScheme === 'dark') await ctx.addInitScript(() => localStorage.setItem('theme', 'dark'));
-  // Pages move on their own: the strip's focused frame and case studies'
-  // recordings play, steps advance, comparisons rotate. A shot has to be the
-  // same every run, so recordings never load anywhere (posters show) and
-  // case studies' moving blocks are paused (from script, so no focus ring)
-  // before anything is captured.
+  // Pages move on their own: case studies' recordings play, steps advance,
+  // comparisons rotate. A shot has to be the same every run, so recordings
+  // never load anywhere (stills show) and case studies' moving blocks are
+  // paused (from script, so no focus ring) before anything is captured.
   await ctx.route('**/*.mp4', (route) => route.abort());
   const page = await ctx.newPage();
-  // No path: the constellation, on /work (the homepage until About took /).
-  await page.goto(`${origin}${path ?? '/work/'}`, { waitUntil: 'load' });
-  if (path) {
-    await page.waitForFunction(
-      () =>
-        (!document.querySelector('[data-steps]') || document.querySelector('[data-steps].is-live')) &&
-        (!document.querySelector('.comparisons') || document.querySelector('.comparisons .bar .pause')),
-    );
-    await page.evaluate(() => {
-      document.querySelector('[data-steps-pause]')?.click();
-      document.querySelector('.comparisons .bar .pause')?.click();
-    });
-    // No transitions either: a layer mid-fade (even at opacity 0) rasterizes
-    // what's under it a pixel differently from run to run.
-    await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; }' });
-  }
-  // The strip's covers beckon (a ring breathing out from each edge) from
-  // 1.2s after load. That's about when a shot is taken, so whether the
-  // ring's first frame is in it varied from run to run. Hold it at its
-  // start, the state before it begins.
+  await page.goto(`${origin}${path}`, { waitUntil: 'load' });
+  await page.waitForFunction(
+    () =>
+      (!document.querySelector('[data-steps]') || document.querySelector('[data-steps].is-live')) &&
+      (!document.querySelector('.comparisons') || document.querySelector('.comparisons .bar .pause')),
+  );
   await page.evaluate(() => {
-    for (const a of document.getAnimations()) {
-      if (a.animationName?.includes('beckon')) {
-        a.pause();
-        a.currentTime = 0;
-      }
-    }
+    document.querySelector('[data-steps-pause]')?.click();
+    document.querySelector('.comparisons .bar .pause')?.click();
   });
-  // The strip's other posters swap in from data-srcset once the first has
-  // painted, then load and decode on their own time. A shot taken before or
-  // after that caught a poster at a different stage (a pixel or two a level
-  // off). Wait for the swap, then for every image to be decoded.
-  await page
-    .waitForFunction(() => !document.querySelector('[data-orbit] [data-src], [data-orbit] [data-srcset]'), null, { timeout: 10_000 })
-    .catch(() => {});
+  // No transitions either: a layer mid-fade (even at opacity 0) rasterizes
+  // what's under it a pixel differently from run to run.
+  await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; }' });
   await loadAll(page);
   await settle(page);
-  if (path) {
-    await loadAll(page);
-    await settle(page);
-  }
-  if (path && !oneScreen) {
+  await loadAll(page);
+  await settle(page);
+  if (!oneScreen) {
     // Full length by growing the viewport to the page, not fullPage: Chrome's
     // beyond-viewport capture fires a scroll on inner scrollers (the part
     // page's sibling strip jumps from where its script put it).
@@ -161,42 +136,17 @@ async function shoot(browser, origin, { viewport, colorScheme, view, next = 0, p
     await page.setViewportSize({ width: viewport.width, height });
     await settle(page);
   }
-  if (path) {
-    // /motion's globe places its tiles from its script and gives each its
-    // still after load; the colour round each is read off it when idle.
-    await page
-      .waitForFunction(
-        () => !document.querySelector('[data-globe]') || [...document.querySelectorAll('[data-tile]')].every((t) => t.style.transform && t.querySelector('.media').getAttribute('src') && t.querySelector('.media').complete),
-        null,
-        { timeout: 15_000 },
-      )
-      .catch(() => {});
-    await settle(page);
-    const png = await page.screenshot();
-    await ctx.close();
-    return png;
-  }
-  // Clicked from script, not the mouse: no hover or focus ring in the shot.
-  const ok = await page.evaluate(
-    ([view, next]) => {
-      const toggle = document.querySelector('[data-view-toggle]');
-      const visible = (el) => el && el.checkVisibility();
-      if (visible(toggle) && toggle.dataset.view !== view) toggle.click();
-      if (next) {
-        const button = document.querySelector('[data-strip-next]');
-        if (!visible(button)) return false;
-        for (let i = 0; i < next; i++) button.click();
-      }
-      // Without a visible toggle the page only has the Index view.
-      return view === 'index' || visible(toggle);
-    },
-    [view, next],
-  );
-  if (!ok) throw new Error(`The page has no ${view} view with ${next} Next presses at ${viewport.width}px`);
+  // /motion's globe places its tiles from its script and gives each its
+  // still after load; the colour round each is read off it when idle.
+  await page
+    .waitForFunction(
+      () => !document.querySelector('[data-globe]') || [...document.querySelectorAll('[data-tile]')].every((t) => t.style.transform && t.querySelector('.media').getAttribute('src') && t.querySelector('.media').complete),
+      null,
+      { timeout: 15_000 },
+    )
+    .catch(() => {});
   await settle(page);
-  // The covers' beckoning ring loops; held at its start (no ring), the shot
-  // is the same every run.
-  const png = await page.screenshot({ animations: 'disabled' });
+  const png = await page.screenshot();
   await ctx.close();
   return png;
 }

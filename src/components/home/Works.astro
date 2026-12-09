@@ -1,0 +1,624 @@
+---
+// The homepage (/), chosen in the design lab on 2026-12-08 (round 6,
+// "F6 · Cards", src/lab/home/v2/): the ND mark and Nahuel's line on the
+// footer's grey, then Works. Every project the same weight, in the order of
+// homepageEntries(): a card each with its title and line on top, a rule
+// that lights yellow on hover, what it is and what he did on it, and its
+// frame flush to the card's edges. Over a card the cursor turns into an
+// arrow; the card plays its reel (cards.ts, after the first paint).
+//
+// The line is the largest paint, phone and desktop, and it waits on its
+// font. So the frames wait for the page to load (cards.ts later(), from
+// src/scripts/works.ts) and fade in, rather than share the first round
+// trips with the font. Without JS they load as usual (<noscript>).
+//
+// Works can be seen three ways: the grid (always first), one per row, or a
+// list. The switch's block springs to the choice and changes colour
+// (yellow, blue, red), its icon plays in, and the cards glide to their new
+// places (a view transition, a beat apart). Without JS the switch doesn't
+// show and the grid is the page.
+//
+// On a first visit the intro's ND (Intro.astro) lands on the mark here
+// instead of lifting away.
+import { getImage } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+import { cardImpact, stillOf } from '../../lib/entries';
+import { WORK_META, work } from '../../lib/home';
+import { settingsFor } from '../../lib/layout-settings';
+import EntryImage from '../EntryImage.astro';
+import { SPLIT_LEAD } from './split-lead';
+
+const { text } = settingsFor('split-lead', SPLIT_LEAD);
+const ND = 'M11 100V11L75 89V0M75 11h11a39 39 0 0 1 0 78H75';
+const SIZES = '(max-width: 899px) 100vw, 50vw';
+const WIDTHS = [640, 1280, 1920];
+// An SVG still (a fixture) is served as is and isn't held back. Read the
+// format from a clone: reading the import itself ships the original.
+const raster = (src: ImageMetadata) => ((src as ImageMetadata & { clone?: ImageMetadata }).clone ?? src).format !== 'svg';
+const cards = work().map(({ entry, href }) => ({
+  href,
+  title: entry.data.title,
+  tagline: entry.data.tagline,
+  concept: entry.data.status === 'concept',
+  meta: WORK_META[entry.id.split('/').pop() ?? ''],
+  still: stillOf(entry),
+  reel: entry.data.video,
+  impact: cardImpact(entry),
+}));
+const later = await Promise.all(cards.map((c) => (raster(c.still) ? getImage({ src: c.still, format: 'avif', widths: WIDTHS, sizes: SIZES }) : undefined)));
+---
+<main class="works">
+  <section class="hero">
+    <svg class="mark" data-nd-target viewBox="0 0 136 100" aria-hidden="true" focusable="false">
+      <path d={ND} fill="none" stroke="currentColor" stroke-width="22" />
+    </svg>
+    <h1><span class="visually-hidden">Nahuel D'Elias, product engineer. </span>{text.line}</h1>
+  </section>
+
+  <div class="works-head">
+    <h2 class="label"><span class="rule" aria-hidden="true"></span>Works</h2>
+    <div class="views" role="group" aria-label="View" data-k="0" hidden>
+      <span class="thumb" aria-hidden="true"></span>
+      <button type="button" data-view="grid" aria-pressed="true" title="Grid"><span class="visually-hidden">Grid</span>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><rect style="--j:0" x="1.5" y="1.5" width="5.5" height="5.5" /><rect style="--j:1" x="9" y="1.5" width="5.5" height="5.5" /><rect style="--j:3" x="1.5" y="9" width="5.5" height="5.5" /><rect style="--j:2" x="9" y="9" width="5.5" height="5.5" /></svg>
+      </button>
+      <button type="button" data-view="one" aria-pressed="false" title="One per row"><span class="visually-hidden">One per row</span>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="1.5" width="13" height="7.5" /><path style="--j:1" pathLength="1" d="M1.5 12h13" /><path style="--j:2" pathLength="1" d="M1.5 14.5h9" /></svg>
+      </button>
+      <button type="button" data-view="list" aria-pressed="false" title="List"><span class="visually-hidden">List</span>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path style="--j:0" pathLength="1" d="M1.5 3h13" /><path style="--j:1" pathLength="1" d="M1.5 8h13" /><path style="--j:2" pathLength="1" d="M1.5 13h13" /></svg>
+      </button>
+    </div>
+  </div>
+
+  <ul class="g" data-view="grid" aria-label="Works">
+    {cards.map((c, i) => (
+      <li style={`view-transition-name: wcard-${i}`}>
+        <a class="card" href={c.href} data-reel={c.reel}>
+          <span class="head">
+            <span class="t">{c.title}</span>
+            <span class="tag">{c.tagline}</span>
+          </span>
+          {c.meta && (
+            <span class="meta">
+              <span class="cat">{c.meta.category}{c.concept && <span class="concept"> · Concept</span>}</span>
+              <span class="did">{c.meta.did.join(', ')}</span>
+            </span>
+          )}
+          {later[i] ? (
+            <span class="shot loading">
+              <img data-later-src={later[i].src} data-later-srcset={later[i].srcSet.attribute} sizes={SIZES} width={later[i].attributes.width} height={later[i].attributes.height} alt="" decoding="async" />
+              <noscript><EntryImage src={c.still} alt="" widths={WIDTHS} sizes={SIZES} output="avif" /></noscript>
+            </span>
+          ) : (
+            <span class="shot">
+              <EntryImage src={c.still} alt="" />
+            </span>
+          )}
+        </a>
+      </li>
+    ))}
+  </ul>
+</main>
+
+<script>
+  const root = document.documentElement;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // The view switch: shown once JS runs; always opens on the grid.
+  const g = document.querySelector<HTMLElement>('.works .g');
+  const views = document.querySelector<HTMLElement>('.works .views');
+  if (g && views) {
+    views.hidden = false;
+    const buttons = [...views.querySelectorAll<HTMLButtonElement>('[data-view]')];
+    const set = (view: string) => {
+      g.dataset.view = view;
+      views.dataset.k = String(buttons.findIndex((b) => b.dataset.view === view));
+      buttons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === view)));
+    };
+    for (const b of buttons)
+      b.addEventListener('click', () => {
+        const view = b.dataset.view!;
+        if (g.dataset.view === view) return;
+        // The block squashes as it leaves, then springs into place.
+        views.classList.remove('moving');
+        void views.offsetWidth;
+        views.classList.add('moving');
+        if (!reduce && 'startViewTransition' in document) document.startViewTransition(() => set(view));
+        else set(view);
+      });
+  }
+
+  // The intro's ND lands on this page's mark instead of lifting away: as
+  // the mark turns upright it glides to where the mark sits and takes its
+  // size, the screen behind it fading.
+  const target = document.querySelector<SVGSVGElement>('[data-nd-target]');
+  if (target && root.classList.contains('intro')) {
+    const overlay = document.querySelector<HTMLElement>('.nd-intro');
+    const svg = overlay?.querySelector('svg');
+    const land = () => {
+      if (!overlay || !svg || !root.classList.contains('intro')) return;
+      const a = svg.getBoundingClientRect();
+      const b = target.getBoundingClientRect();
+      overlay.classList.add('land');
+      svg.style.transform = `translate(${b.left - a.left}px, ${b.top - a.top}px) scale(${b.width / a.width})`;
+      const done = () => root.classList.remove('intro', 'intro-skip');
+      svg.addEventListener('transitionend', done, { once: true });
+      setTimeout(done, 900);
+    };
+    addEventListener('animationend', (e) => e.animationName === 'nd-turn' && land());
+    // Skipped: land now rather than lift.
+    for (const t of ['pointerdown', 'keydown', 'wheel']) addEventListener(t, land, { once: true });
+  }
+</script>
+
+<style>
+  .works {
+    padding: 0 var(--frame-inset) var(--space-96);
+  }
+
+  /* The opening, on the footer's grey, edge to edge (out through the
+     page's side inset), so it and the work read as two parts. Up behind
+     the header too (the shadow paints with backgrounds, so the header's
+     words stay on top). */
+  .hero {
+    margin-inline: calc(-1 * var(--frame-inset));
+    padding: 112px var(--frame-inset) var(--space-64);
+    background: var(--surface);
+    box-shadow: 0 -160px 0 var(--surface);
+  }
+  .mark {
+    display: block;
+    width: 168px;
+    height: auto;
+    color: var(--ink);
+  }
+  /* Hidden until the intro's ND lands on it. */
+  :global(.intro) .mark {
+    visibility: hidden;
+  }
+  h1 {
+    max-width: 30ch;
+    margin: var(--space-32) 0 0;
+    font-size: clamp(1.75rem, 1.2rem + 1.4vw, 2.5rem);
+    font-weight: var(--weight-medium);
+    line-height: 1.12;
+    letter-spacing: -0.025em;
+  }
+
+  /* Works: a small grey cue with a rule before it, the switch across. */
+  .works-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    min-height: 40px;
+    margin: var(--space-48) 0 var(--space-20, 20px);
+  }
+  .label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-12);
+    margin: 0;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: var(--text-mono);
+    font-weight: 400;
+    letter-spacing: var(--tracking-mono);
+    text-transform: uppercase;
+  }
+  .rule {
+    width: 32px;
+    height: 1px;
+    background: currentColor;
+  }
+
+  /* The switch. The block under the choice slides on a spring, changes
+     colour on the way, and squashes a touch as it sets off. */
+  .views {
+    --spring: cubic-bezier(0.34, 1.45, 0.5, 1);
+    --on: var(--yellow);
+    --on-ink: #1b1a18;
+    position: relative;
+    display: flex;
+    gap: var(--space-4);
+    padding: 3px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    view-transition-name: works-views;
+  }
+  .views[hidden] {
+    display: none;
+  }
+  .views[data-k='1'] {
+    --on: var(--art-blue);
+    --on-ink: #fff;
+    --k: 1;
+  }
+  .views[data-k='2'] {
+    --on: var(--art-red);
+    --on-ink: #fff;
+    --k: 2;
+  }
+  .thumb {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 36px;
+    height: 32px;
+    border-radius: 4px;
+    background: var(--on);
+    translate: calc(var(--k, 0) * 40px) 0;
+    transition:
+      translate 560ms var(--spring),
+      background-color 320ms var(--ease);
+  }
+  .views.moving .thumb {
+    animation: views-squash 560ms var(--ease);
+  }
+  @keyframes views-squash {
+    30% {
+      scale: 1.35 0.8;
+    }
+  }
+  .views button {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    color: var(--muted);
+    cursor: pointer;
+    transition: color 240ms var(--ease);
+  }
+  .views button:hover {
+    color: var(--ink);
+  }
+  .views button[aria-pressed='true'] {
+    color: var(--on-ink);
+  }
+  .views button:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: 2px;
+  }
+  .views svg {
+    width: 16px;
+    height: 16px;
+    overflow: visible;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    transition: scale 320ms var(--spring);
+  }
+  .views button:not([aria-pressed='true']):hover svg {
+    scale: 1.12;
+  }
+  .views svg > * {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  /* Each icon plays in as it's chosen: the grid's squares pop one by one,
+     the big frame drops in and its lines run out, the list's lines draw. */
+  [data-view='grid'][aria-pressed='true'] rect {
+    animation: views-pop 420ms var(--spring) calc(var(--j) * 60ms + 120ms) both;
+  }
+  [data-view='one'][aria-pressed='true'] rect {
+    animation: views-drop 460ms var(--spring) 120ms both;
+  }
+  [data-view='one'][aria-pressed='true'] path,
+  [data-view='list'][aria-pressed='true'] path {
+    stroke-dasharray: 1;
+    animation: views-draw 360ms var(--ease) calc(var(--j) * 70ms + 160ms) both;
+  }
+  @keyframes views-pop {
+    from {
+      scale: 0.2;
+      opacity: 0;
+    }
+  }
+  @keyframes views-drop {
+    from {
+      translate: 0 -5px;
+      scale: 0.7;
+      opacity: 0;
+    }
+  }
+  @keyframes views-draw {
+    from {
+      stroke-dashoffset: 1;
+    }
+  }
+
+  /* The cards: two to a row. */
+  .g {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-24);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .g > li {
+    display: flex;
+  }
+  .card {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--bg);
+    color: inherit;
+    text-decoration: none;
+    /* Over a card the cursor itself is the arrow. */
+    cursor:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'%3E%3Ccircle cx='22' cy='22' r='20' fill='%231b1a18' stroke='%23f2f1ed' stroke-width='1.5'/%3E%3Cpath d='M14 22h15m-6-6 6 6-6 6' fill='none' stroke='%23f2f1ed' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") 22 22,
+      pointer;
+    transition: border-color 320ms var(--ease);
+  }
+  .card:is(:hover, :focus-visible) {
+    border-color: var(--ink);
+  }
+  .card:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: 3px;
+  }
+  .head {
+    display: grid;
+    gap: var(--space-8);
+    padding: var(--space-24) var(--space-24) var(--space-20, 20px);
+  }
+  .t {
+    font-size: clamp(1.5rem, 1rem + 1vw, 2rem);
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+  }
+  .tag {
+    max-width: 52ch;
+    color: var(--muted);
+  }
+  /* The rule under the words, and what sits on it. On hover a yellow line
+     runs along it from the left. */
+  .meta {
+    position: relative;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--space-16);
+    margin: 0 var(--space-24);
+    padding: var(--space-12) 0 var(--space-20, 20px);
+    border-top: 1px solid var(--line);
+    font-size: var(--text-small);
+  }
+  .meta::before {
+    content: '';
+    position: absolute;
+    top: -2px;
+    left: 0;
+    width: 100%;
+    height: 3px;
+    background: var(--yellow);
+    transform: scaleX(0);
+    transform-origin: 0 50%;
+    transition: transform 520ms var(--ease);
+  }
+  .card:is(:hover, :focus-visible) .meta::before {
+    transform: none;
+  }
+  .did {
+    color: var(--muted);
+    text-align: right;
+  }
+  .concept {
+    color: var(--accent);
+  }
+  /* The frame, flush to the card: straight top, sides to the border, the
+     foot following the card's corners. Pinned to the bottom so frames in a
+     row line up however long the words run. */
+  .shot {
+    position: relative;
+    display: block;
+    margin-top: auto;
+    aspect-ratio: 16 / 10;
+    overflow: hidden;
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .shot :global(img),
+  .shot :global(video) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 0;
+    transition:
+      transform 700ms var(--ease),
+      opacity 300ms var(--ease);
+  }
+  /* Held back until the page has loaded: no source yet, so nothing to show. */
+  .shot :global(img[data-later-src]) {
+    display: none;
+  }
+  .shot.loading :global(img) {
+    opacity: 0;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .shot :global(img) {
+      transition: none;
+    }
+  }
+  .card:is(:hover, :focus-visible) .shot :global(img) {
+    transform: scale(1.02);
+  }
+
+  /* One per row: the same card, the full width, a wider frame. */
+  .g[data-view='one'] {
+    grid-template-columns: 1fr;
+    gap: var(--space-32);
+  }
+  .g[data-view='one'] .shot {
+    aspect-ratio: 2 / 1;
+  }
+
+  /* List: no frames; a row each, its title, line, what it is and what he
+     did in columns, on hairlines under one rule. */
+  .g[data-view='list'] {
+    grid-template-columns: 1fr;
+    gap: 0;
+    border-top: 1px solid var(--ink);
+  }
+  .g[data-view='list'] .card {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 5fr) minmax(0, 3fr) minmax(0, 3fr);
+    align-items: baseline;
+    gap: var(--space-24);
+    padding: var(--space-24) 0;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+    overflow: visible;
+  }
+  .g[data-view='list'] :is(.head, .meta) {
+    display: contents;
+  }
+  .g[data-view='list'] .shot,
+  .g[data-view='list'] .meta::before {
+    display: none;
+  }
+  .g[data-view='list'] :is(.cat, .did) {
+    font-size: var(--text-small);
+    text-align: left;
+  }
+  /* The yellow line runs under the row instead. */
+  .g[data-view='list'] .card::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    bottom: -2px;
+    left: 0;
+    height: 3px;
+    background: var(--yellow);
+    transform: scaleX(0);
+    transform-origin: 0 50%;
+    transition: transform 520ms var(--ease);
+  }
+  .g[data-view='list'] .card:is(:hover, :focus-visible)::after {
+    transform: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .thumb,
+    .views svg,
+    .views button,
+    .card,
+    .meta::before,
+    .shot :global(img),
+    .g[data-view='list'] .card::after {
+      transition: none;
+    }
+    .views.moving .thumb,
+    .views [aria-pressed='true'] :is(rect, path) {
+      animation: none;
+    }
+  }
+
+  @media (max-width: 899.98px) {
+    .hero {
+      padding-top: var(--space-32);
+    }
+    .g {
+      grid-template-columns: 1fr;
+    }
+    .g[data-view='list'] .card {
+      grid-template-columns: 1fr;
+      gap: var(--space-4);
+    }
+    .g[data-view='list'] .tag {
+      margin-bottom: var(--space-8);
+    }
+  }
+  @media (max-width: 639.98px) {
+    .mark {
+      width: 112px;
+    }
+    h1 {
+      margin-top: var(--space-24);
+    }
+    .g {
+      gap: var(--space-16);
+    }
+    .head {
+      padding: var(--space-16) var(--space-16) var(--space-12);
+    }
+    .meta {
+      flex-direction: column;
+      gap: var(--space-4);
+      margin: 0 var(--space-16);
+      padding-bottom: var(--space-16);
+    }
+    .did {
+      text-align: left;
+    }
+  }
+</style>
+
+<style is:global>
+  /* The view change: the page swaps at once; each card glides and resizes
+     from its old place to its new one, a beat after the one before; what's
+     inside keeps its size and crossfades, the box clipping it. The switch
+     stays live so its block can spring. */
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
+  ::view-transition-group(wcard-0),
+  ::view-transition-group(wcard-1),
+  ::view-transition-group(wcard-2),
+  ::view-transition-group(wcard-3),
+  ::view-transition-group(wcard-4),
+  ::view-transition-group(wcard-5) {
+    overflow: clip;
+    border-radius: 6px;
+    animation-duration: 620ms;
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  ::view-transition-group(wcard-1) { animation-delay: 45ms; }
+  ::view-transition-group(wcard-2) { animation-delay: 90ms; }
+  ::view-transition-group(wcard-3) { animation-delay: 135ms; }
+  ::view-transition-group(wcard-4) { animation-delay: 180ms; }
+  ::view-transition-group(wcard-5) { animation-delay: 225ms; }
+  ::view-transition-old(wcard-0), ::view-transition-new(wcard-0),
+  ::view-transition-old(wcard-1), ::view-transition-new(wcard-1),
+  ::view-transition-old(wcard-2), ::view-transition-new(wcard-2),
+  ::view-transition-old(wcard-3), ::view-transition-new(wcard-3),
+  ::view-transition-old(wcard-4), ::view-transition-new(wcard-4),
+  ::view-transition-old(wcard-5), ::view-transition-new(wcard-5) {
+    width: 100%;
+    height: 100%;
+    object-fit: none;
+    object-position: 0 0;
+    animation-duration: 420ms;
+  }
+  ::view-transition-old(works-views) {
+    display: none;
+  }
+  ::view-transition-new(works-views) {
+    animation: none;
+  }
+  /* The intro landing: no lift; the screen fades as the mark glides. */
+  .intro .nd-intro.land {
+    animation: none;
+    background: transparent;
+    transition: background-color 560ms var(--ease);
+  }
+  .nd-intro.land svg {
+    transform-origin: 0 0;
+    transition: transform 760ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+</style>

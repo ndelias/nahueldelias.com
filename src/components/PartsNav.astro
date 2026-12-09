@@ -31,7 +31,7 @@ const brand = hub.id === 'vers1ons';
               Chrome would raise them to High, where they'd compete with the
               tagline and hero for the largest paint. */}
           <span class="name"><span class:list={['no', { brand }]}>{entryNumber(p)}</span> <span class="title">{p.data.title}</span></span>
-          <span class="blind"><span class="thumb"><EntryImage src={p.data.cover.src} alt="" fetchpriority="low" /></span></span>
+          <span class="blind"><span class="thumb"><EntryImage src={p.data.cover!.src} alt="" fetchpriority="low" /></span></span>
         </a>
       </li>
     ))}

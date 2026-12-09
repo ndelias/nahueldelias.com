@@ -85,28 +85,3 @@ test('phone: the row reads one number per line, nothing off the side', async () 
   await ctx.close();
 });
 
-test("the homepage leads with vers1ons' numbers and each card's first; the orbit and the Index too", async () => {
-  const home = await html('/');
-  const feature = home.match(/<article class="feature[\s\S]*?<\/article>/)?.[0] ?? '';
-  assert.deepEqual([...feature.matchAll(/<li[^>]*><b[^>]*>([^<]+)<\/b>/g)].map((m) => m[1]), ['200+', '2,000+', '329']);
-  const cards = [...home.matchAll(/<a class="wc[^"]*"[\s\S]*?<\/a>/g)].map((m) => m[0]);
-  const impactOf = (title) => cards.find((c) => c.includes(`>${title}</span>`))?.match(/<span class="impact[^"]*"><b[^>]*>([^<]+)<\/b>/)?.[1];
-  assert.equal(impactOf('Vera'), '100');
-  assert.equal(impactOf('Bespoke'), undefined, 'a concept got a number');
-  const work = await html('/work/');
-  assert.match(work, /data-impact="200\+ beta users on vers1ons"/);
-  assert.match(work, /data-impact="100 releases shipped to Spotify, Apple Music and more"/);
-  assert.match(work, /<p class="tagline[^"]*">The licensing marketplace[^<]*<span class="impact[^"]*"><b[^>]*>200\+<\/b>/);
-});
-
-test('the orbit caption shows the number of the card pointed at', async () => {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  const page = await ctx.newPage();
-  await page.goto(server.origin + '/work/', { waitUntil: 'load' });
-  const card = page.locator('.card.cover').first();
-  await card.waitFor();
-  const b = await card.boundingBox();
-  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
-  await page.waitForFunction(() => document.querySelector('[data-c="impact"]')?.textContent === '200+ beta users on vers1ons');
-  await ctx.close();
-});

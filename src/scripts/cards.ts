@@ -1,4 +1,4 @@
-// Project cards' behaviours, shared by the homepage (home.ts) and the lab's
+// Project cards' behaviours, shared by the homepage (works.ts) and the lab's
 // layouts (src/lab/home/lab.ts): a card plays its project's reel in place
 // while pointed at or focused, and a small tip follows the cursor over
 // anything with data-tip. Under reduced motion there are no reels, and the

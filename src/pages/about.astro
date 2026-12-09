@@ -1,0 +1,13 @@
+---
+// /about: Nahuel, not all of the work (src/components/home/About.astro),
+// chosen in the design lab on 2026-12-08. It closes on its own "Get in
+// touch", so no site footer.
+import Frame from '../components/Frame.astro';
+import About from '../components/home/About.astro';
+import Base from '../layouts/Base.astro';
+---
+<Base title="About — Nahuel D'Elias" description="Nahuel D'Elias, a product engineer: how he works, what he's built, and where to start." preload={['sans-500', 'mono-400']}>
+  <Frame footer={false}>
+    <About />
+  </Frame>
+</Base>

@@ -103,7 +103,8 @@ export const siblingsOf = (part: Entry): { prev: Entry; next: Entry } | undefine
 
 /** The part's own slug: "distribution" for vers1ons/distribution. */
 /** The homepage card's image: a frame of the product, or the cover. */
-export const stillOf = (entry: Entry) => entry.data.still ?? entry.data.cover.src;
+// The schema guarantees one or the other.
+export const stillOf = (entry: Entry) => entry.data.still ?? entry.data.cover!.src;
 
 /** The lead project's frame for a phone, where it's the largest paint and the
     page has to paint inside 1.2s on 4G (§6): 640px wide at a lower quality.

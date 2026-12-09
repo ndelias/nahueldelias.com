@@ -1,41 +1,17 @@
 ---
-// The homepage (/). (It was /about, which now redirects here; every project
-// is at /work.) Split with vers1ons first, chosen in the design lab
-// (src/lab/, round 3): Nahuel's column on the left, the work scrolling on
-// the right, and the pixel meadow closing the page as its footer. The
-// layout is src/components/home/SplitLead.astro; anything saved in the
-// lab's editor (src/settings/split-lead.json) shows here.
-//
-// Server-rendered and readable without JS. src/scripts/home.ts, after the
-// first paint, plays a card's reel while it's pointed at, carries the
-// cursor tip, and draws the meadow once it's near the screen. Without JS
-// the meadow is a flat wash of its colors. On a wide screen the photo
-// arrives as characters (src/scripts/photo.ts), loaded with the page.
+// The homepage (/): Works (src/components/home/Works.astro), chosen in the
+// design lab on 2026-12-08. About moved to /about; /work forwards here.
+// Server-rendered and readable without JS; after the first paint
+// src/scripts/works.ts plays a card's reel while it's pointed at.
 import AfterLoad from '../components/AfterLoad.astro';
 import Frame from '../components/Frame.astro';
-import Meadow from '../components/home/Meadow.astro';
-import SplitLead from '../components/home/SplitLead.astro';
+import Works from '../components/home/Works.astro';
 import Base from '../layouts/Base.astro';
-import { phoneStill } from '../lib/entries';
-import { work } from '../lib/home';
-import behaviour from '../scripts/home.ts?worker&url';
-import photoRun from '../scripts/photo-run.ts?worker&url';
-
-// On a phone the lead project's frame is the largest paint: start it with
-// the head, as /work does its poster.
-const phone = await phoneStill(work()[0].entry);
+import behaviour from '../scripts/works.ts?worker&url';
 ---
-<Base title="Nahuel D'Elias — Product engineer" description="Nahuel D'Elias is a product engineer who works closely with users and clients. vers1ons, Vera, and the rest of his work." preload={['sans-500']}>
-  {phone && <link slot="head" rel="preload" as="image" fetchpriority="high" href={phone.src} type="image/avif" media="(max-width: 1023px)" />}
+<Base title="Nahuel D'Elias — Product engineer" description="Nahuel D'Elias is a product engineer who works closely with users and clients. vers1ons, Vera, and the rest of his work." preload={['sans-500', 'mono-400']}>
   <Frame>
-    <SplitLead />
-    <Meadow />
+    <Works />
   </Frame>
   <AfterLoad src={behaviour} />
-  {/* The photo arriving as characters starts with the page, not after its
-      first paint, and loads only where it plays: from 1024px wide, without
-      reduced motion. A phone fetches nothing. */}
-  <script is:inline set:html={`matchMedia("(min-width:1024px) and (prefers-reduced-motion:no-preference)").matches&&import(${JSON.stringify(photoRun)})`} />
 </Base>
-
-

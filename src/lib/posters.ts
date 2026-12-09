@@ -36,7 +36,7 @@ async function srcsets(src: ImageMetadata): Promise<Srcsets> {
 export async function posterOf(entry: Entry): Promise<{ light: Srcsets; dark?: Srcsets }> {
   const { poster, cover } = entry.data;
   return {
-    light: await srcsets(poster?.src ?? cover.src),
+    light: await srcsets(poster?.src ?? cover!.src),
     dark: poster?.dark && (await srcsets(poster.dark)),
   };
 }
