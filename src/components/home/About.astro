@@ -288,15 +288,15 @@ const [before, after] = STATEMENT.split(/vers1ons(.*)/s);
   /* The pixel lens: the photo, in its duotone, in big pixels, shown in a
      circle at the pointer that opens as it arrives. */
   .lens {
-    -webkit-mask: radial-gradient(circle var(--r) at var(--x, 50%) var(--y, 50%), #000 60%, transparent 100%);
-    mask: radial-gradient(circle var(--r) at var(--x, 50%) var(--y, 50%), #000 60%, transparent 100%);
-    transition: --r 200ms var(--ease);
+    -webkit-mask: radial-gradient(circle var(--px-r) at var(--x, 50%) var(--y, 50%), #000 60%, transparent 100%);
+    mask: radial-gradient(circle var(--px-r) at var(--x, 50%) var(--y, 50%), #000 60%, transparent 100%);
+    transition: --px-r 200ms var(--ease);
   }
   .lens[data-tone='red'] { filter: url(#duo-red) url(#px-a); }
   .lens[data-tone='blue'] { filter: url(#duo-blue) url(#px-a); }
   .lens[data-tone='yellow'] { filter: url(#duo-yellow) url(#px-a); }
   .frame.hot {
-    --r: 64px;
+    --px-r: 64px;
   }
   /* The flip, as in the reference: the photos flick past, each at its own
      tilt, folded onto each other, with a slice of the picture knocked

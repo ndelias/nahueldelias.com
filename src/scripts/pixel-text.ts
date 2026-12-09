@@ -20,6 +20,10 @@
 // first paint); elsewhere pixelText() adds them. A fine pointer only, and
 // none of it under reduced motion.
 
+// Its circle's size is --px-r, registered as a length so it can ease; a
+// plain --r was taken (the system diagrams' grid row), and registering it
+// broke their layout on every page with the footer.
+
 /** A dot sampled per cell, grown to fill it: 16px cells, then 8px. */
 export const PIXEL_DEFS =
   '<svg class="px-defs" aria-hidden="true" focusable="false">' +
@@ -27,13 +31,13 @@ export const PIXEL_DEFS =
   '<filter id="px-b" x="0" y="0" width="100%" height="100%"><feFlood x="3" y="3" width="2" height="2"/><feComposite width="8" height="8"/><feTile result="t"/><feComposite in="SourceGraphic" in2="t" operator="in"/><feMorphology operator="dilate" radius="3"/></filter>' +
   '</svg>';
 
-const MASK = (stops: string) => `radial-gradient(circle var(--r) at var(--x,50%) var(--y,50%),${stops})`;
+const MASK = (stops: string) => `radial-gradient(circle var(--px-r) at var(--x,50%) var(--y,50%),${stops})`;
 export const PIXEL_CSS = [
-  "@property --r{syntax:'<length>';inherits:true;initial-value:0px}",
+  "@property --px-r{syntax:'<length>';inherits:true;initial-value:0px}",
   '.px-defs{position:absolute;width:0;height:0}',
-  '[data-pxt]{--r:0px;position:relative}',
-  '[data-pxt].hot{--r:200px}',
-  '[data-pxt] :is(.txt,.ghost){transition:--r 200ms var(--ease)}',
+  '[data-pxt]{--px-r:0px;position:relative}',
+  '[data-pxt].hot{--px-r:200px}',
+  '[data-pxt] :is(.txt,.ghost){transition:--px-r 200ms var(--ease)}',
   `[data-pxt].armed .txt{-webkit-mask:${MASK('transparent 45%,#000 85%')};mask:${MASK('transparent 45%,#000 85%')}}`,
   '[data-pxt]:not(.armed) .ghost{visibility:hidden}',
   `[data-pxt] .ghost{position:absolute;inset:0;pointer-events:none;user-select:none;-webkit-mask:${MASK('#000 55%,transparent 100%')};mask:${MASK('#000 55%,transparent 100%')}}`,

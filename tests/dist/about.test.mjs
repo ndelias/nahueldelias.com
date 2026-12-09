@@ -87,7 +87,7 @@ test('the name in pixels: hidden until the pointer first comes (out of the large
   const box = await page.locator('h1.name').boundingBox();
   await page.mouse.move(box.x + box.width / 3, box.y + box.height / 2);
   assert.deepEqual(await ghosts(), ['visible', 'visible']);
-  await page.waitForFunction(() => parseFloat(getComputedStyle(document.querySelector('h1.name')).getPropertyValue('--r')) > 100);
+  await page.waitForFunction(() => parseFloat(getComputedStyle(document.querySelector('h1.name')).getPropertyValue('--px-r')) > 100);
   await ctx.close();
 });
 
