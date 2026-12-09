@@ -766,15 +766,17 @@ const [before, after] = STATEMENT.split(/vers1ons(.*)/s);
     .cat {
       text-align: left;
     }
+    /* The company on its own line; under it the role, the rule, and the
+       years on the right. A long role wraps in its own column. */
     .job {
       flex-wrap: wrap;
       gap: var(--space-4) var(--space-12);
     }
-    .job .line {
-      display: none;
+    .where {
+      flex-basis: 100%;
     }
-    .when {
-      width: 100%;
+    .role {
+      min-width: 0;
     }
   }
   /* Below 640 the header sits above the page; from 640 it floats over
@@ -782,6 +784,13 @@ const [before, after] = STATEMENT.split(/vers1ons(.*)/s);
   @media (max-width: 639.98px) {
     .top {
       padding-top: var(--space-32);
+      box-shadow: none;
+    }
+    /* The header (in the flow here) takes the grey itself, so the open
+       menu, which grows it, is grey all the way down instead of cut
+       across by the shadow's edge. */
+    :global(.frame:has(.ab) > header) {
+      background: var(--surface);
     }
   }
 </style>

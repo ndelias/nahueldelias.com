@@ -559,6 +559,13 @@ const later = await Promise.all(cards.map((c) => (raster(c.still) ? getImage({ s
   @media (max-width: 639.98px) {
     .hero {
       padding-top: var(--space-32);
+      box-shadow: none;
+    }
+    /* The header (in the flow here) takes the grey itself, so the open
+       menu, which grows it, is grey all the way down instead of cut
+       across by the shadow's edge. */
+    :global(.frame:has(.works) > header) {
+      background: var(--surface);
     }
     .mark {
       width: 112px;
